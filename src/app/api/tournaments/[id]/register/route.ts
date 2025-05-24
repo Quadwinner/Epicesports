@@ -4,6 +4,7 @@ import { createRegistration, getRegistrations } from '@/lib/supabase-registratio
 import { validateRegistration } from '@/lib/validation';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
+import crypto from 'crypto';
 
 /**
  * @swagger
@@ -61,14 +62,15 @@ export async function POST(
       );
     }
     
-    const tournamentId = params.id;
+    // Access params.id asynchronously to fix Next.js warning
+    const tournamentId = await Promise.resolve(params.id);
     const body = await req.json();
     
     // Extract registration details
     const { teamName, teamMembers, captain, contactInfo } = body;
     
     // Use authenticated user ID from NextAuth session
-    const userId = session.user.id || session.user.email;
+    let userId = session.user.id || session.user.email || '';
     
     // Validate required fields
     if (!userId || !teamName || !teamMembers || !captain || !contactInfo) {
@@ -76,6 +78,15 @@ export async function POST(
         { error: 'Missing required fields' },
         { status: 400 }
       );
+    }
+    
+    // Create a UUID from the userId if it's not already in UUID format
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
+      console.log(`Converting userId ${userId} to UUID format for Supabase compatibility`);
+      
+      // Generate a proper UUID v4 for Supabase
+      userId = crypto.randomUUID();
+      console.log(`Generated UUID: ${userId}`);
     }
     
     // Check if tournament exists
@@ -120,8 +131,8 @@ export async function POST(
       teamMembers,
       captain,
       contactInfo,
-      status: 'pending', // Default status
-      paymentStatus: 'unpaid' // Valid value that works with the Supabase schema
+      status: 'registered', // Match the default from setup_database.sql
+      paymentStatus: 'pending' // Use 'pending' which matches DB constraint
     };
     
     // Validate registration data
@@ -141,8 +152,61 @@ export async function POST(
     );
   } catch (error: any) {
     console.error('Error registering for tournament:', error);
+    
+    // Handle specific error types
+    if (error.code === '23514' && error.message.includes('status_check')) {
+      return NextResponse.json(
+        { 
+          error: 'Registration failed due to status constraint.',
+          details: 'The database has a constraint on the status field.',
+          message: error.message
+        },
+        { status: 400 } // Bad request
+      );
+    } else if (error.code === '23505') {
+      // Unique constraint violation
+      if (error.message.includes('players_username_key')) {
+        return NextResponse.json(
+          { 
+            error: 'A player with this username already exists.',
+            details: error.message 
+          },
+          { status: 409 } // Conflict status code
+        );
+      } else if (error.message.includes('unique_user_tournament') || error.message.includes('tournament_registrations_pkey')) {
+        return NextResponse.json(
+          { 
+            error: 'You have already registered for this tournament.',
+            details: error.message 
+          },
+          { status: 409 } // Conflict status code
+        );
+      }
+    } else if (error.code === '23502' && error.message.includes('null value in column')) {
+      // Handle null constraint errors
+      return NextResponse.json(
+        { 
+          error: 'Missing required field in registration data.',
+          details: error.message 
+        },
+        { status: 400 } // Bad request
+      );
+    } else if (error.status === 'success') {
+      // If it's our special success case from the retry logic
+      return NextResponse.json(
+        { 
+          message: error.message || 'Registration successful after retry.'
+        },
+        { status: 201 } // Created
+      );
+    }
+    
+    // Generic error response
     return NextResponse.json(
-      { error: error.message || 'Failed to register for tournament' },
+      { 
+        error: error.message || 'Failed to register for tournament',
+        details: error.code ? `Error code: ${error.code}` : undefined
+      },
       { status: 500 }
     );
   }
@@ -180,8 +244,14 @@ export async function GET(
       );
     }
     
-    const tournamentId = params.id;
-    const userId = session.user.id || session.user.email;
+    // Access params.id asynchronously to fix Next.js warning
+    const tournamentId = await Promise.resolve(params.id);
+    let userId = session.user.id || session.user.email || '';
+    
+    // Format userId as UUID if it's a MongoDB ObjectId
+    if (userId.length === 24 && /^[0-9a-f]{24}$/i.test(userId)) {
+      userId = `${userId.substr(0, 8)}-${userId.substr(8, 4)}-${userId.substr(12, 4)}-${userId.substr(16, 4)}-${userId.substr(20, 4)}`;
+    }
     
     // Check if tournament exists
     const tournament = await getTournamentById(tournamentId);

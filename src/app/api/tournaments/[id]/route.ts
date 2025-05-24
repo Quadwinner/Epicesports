@@ -40,7 +40,8 @@ const fallbackTournament = {
 // GET a single tournament by ID
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const { id } = params;
+    // Access params.id asynchronously to fix Next.js warning
+    const id = await Promise.resolve(params.id);
     
     // Check if id is valid (Supabase uses UUIDs)
     if (!id || id.length < 5) {
@@ -66,6 +67,42 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       }, { status: 200 });
     }
     
+    // Get accurate team count by counting actual registrations
+    try {
+      // Count registrations for this tournament
+      const { count, error: countError } = await supabase
+        .from('tournament_registrations')
+        .select('*', { count: 'exact', head: true })
+        .eq('tournament_id', id);
+        
+      if (!countError && count !== null) {
+        console.log(`Found ${count} registrations for tournament ${id}`);
+        
+        // Update the team count if it doesn't match
+        if (tournament.currentTeams !== count) {
+          console.log(`Updating tournament current_teams from ${tournament.currentTeams} to ${count}`);
+          
+          // Update the count in the database
+          const { error: updateError } = await supabase
+            .from('tournaments')
+            .update({ current_teams: count })
+            .eq('id', id);
+            
+          if (!updateError) {
+            // Update the count in the response
+            tournament.currentTeams = count;
+          } else {
+            console.error('Error updating tournament team count:', updateError);
+          }
+        }
+      } else if (countError) {
+        console.error('Error counting registrations:', countError);
+      }
+    } catch (countError) {
+      console.error('Failed to get accurate team count:', countError);
+      // Continue with existing tournament data
+    }
+    
     return NextResponse.json({ tournament });
   } catch (error) {
     console.error('Error fetching tournament:', error);
@@ -81,7 +118,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 // PUT to update a tournament
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const { id } = params;
+    // Access params.id asynchronously to fix Next.js warning
+    const id = await Promise.resolve(params.id);
+    
     const body = await req.json();
     
     // Check if id is valid
@@ -112,7 +151,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     }
     
     return NextResponse.json({ tournament: data });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error updating tournament:', error);
     return NextResponse.json(
       { error: 'Failed to update tournament', details: error.message },
@@ -124,7 +163,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 // DELETE a tournament
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const { id } = params;
+    // Access params.id asynchronously to fix Next.js warning
+    const id = await Promise.resolve(params.id);
     
     // Check if id is valid
     if (!id || id.length < 5) {
@@ -145,7 +185,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     }
     
     return NextResponse.json({ message: 'Tournament deleted successfully' });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error deleting tournament:', error);
     return NextResponse.json(
       { error: 'Failed to delete tournament', details: error.message },

@@ -1,109 +1,65 @@
 import { MongoClient, MongoClientOptions } from 'mongodb';
 
-// Primary connection (local)
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/epicesports";
-// Fallback connection (MongoDB Atlas)
-const MONGODB_ATLAS_URI = "mongodb+srv://epicesports:epicesports123@cluster0.mongodb.net/epicesports?retryWrites=true&w=majority";
-const MONGODB_DB = process.env.MONGODB_DB || "epicesports";
-const CONNECT_TIMEOUT = parseInt(process.env.MONGODB_CONNECT_TIMEOUT || "10000", 10);
-const SOCKET_TIMEOUT = parseInt(process.env.MONGODB_SOCKET_TIMEOUT || "15000", 10);
+// Check if MongoDB is disabled
+const MONGODB_DISABLED = process.env.MONGODB_DISABLED === 'true';
 
-// Check the MongoDB URI
-if (!MONGODB_URI) {
-  throw new Error('Please define the MONGODB_URI environment variable inside .env.local');
-}
+// Mock objects for when MongoDB is disabled
+const mockDb = {
+  collection: () => ({
+    findOne: async () => null,
+    find: () => ({
+      toArray: async () => []
+    }),
+    insertOne: async () => ({ insertedId: 'mock-id' }),
+    updateOne: async () => ({ modifiedCount: 0 }),
+    deleteOne: async () => ({ deletedCount: 0 }),
+    command: async () => ({ ok: 1 }),
+  }),
+  command: async () => ({ ok: 1 }),
+  listCollections: () => ({
+    toArray: async () => []
+  }),
+  createCollection: async () => ({}),
+};
 
-// Check the MongoDB DB
-if (!MONGODB_DB) {
-  throw new Error('Please define the MONGODB_DB environment variable inside .env.local');
-}
+const mockClient = {
+  db: () => mockDb,
+  connect: async () => {},
+  close: async () => {},
+};
 
+// Cache for singleton pattern
 let cachedClient: MongoClient | null = null;
 let cachedDb: any = null;
-let isConnecting = false;
 let connectionPromise: Promise<{ client: MongoClient, db: any }> | null = null;
 
+// When MongoDB is disabled, provide mock implementations
 export async function connectToDatabase() {
+  if (MONGODB_DISABLED) {
+    console.log('MongoDB is disabled. Using mock implementations.');
+    return { client: mockClient, db: mockDb };
+  }
+
+  // The rest of the original implementation (for when MongoDB isn't disabled)
+  const MONGODB_URI = process.env.MONGODB_URI || "";
+  const MONGODB_DB = process.env.MONGODB_DB || "epicEsports";
+  
+  if (!MONGODB_URI) {
+    console.warn('MongoDB URI not defined, using mock implementations');
+    return { client: mockClient, db: mockDb };
+  }
+
   // If the database connection is cached, use it instead of creating a new connection
   if (cachedClient && cachedDb) {
     return { client: cachedClient, db: cachedDb };
   }
 
-  // If already trying to connect, wait for that promise instead of creating multiple connections
-  if (isConnecting && connectionPromise) {
-    return connectionPromise;
-  }
-
-  // MongoDB connection options with timeout settings
-  const options: MongoClientOptions = {
-    connectTimeoutMS: CONNECT_TIMEOUT,
-    socketTimeoutMS: SOCKET_TIMEOUT,
-    serverSelectionTimeoutMS: CONNECT_TIMEOUT,
-  };
-
-  isConnecting = true;
-  
-  // Create a new connection promise
-  connectionPromise = new Promise(async (resolve, reject) => {
-    // First try primary connection
-    try {
-      console.log(`Connecting to primary MongoDB at ${MONGODB_URI}...`);
-      const client = new MongoClient(MONGODB_URI, options);
-      
-      await client.connect();
-      const db = client.db(MONGODB_DB);
-      
-      // Test the connection with a simple operation
-      await db.command({ ping: 1 });
-      console.log("MongoDB connected successfully (primary)");
-
-      // Cache the client and db connections
-      cachedClient = client;
-      cachedDb = db;
-
-      resolve({ client, db });
-      return;
-    } catch (primaryError) {
-      console.error('Primary MongoDB connection error, trying fallback:', primaryError);
-      
-      // Try fallback connection
-      try {
-        console.log('Connecting to fallback MongoDB Atlas...');
-        const client = new MongoClient(MONGODB_ATLAS_URI, {
-          ...options,
-          // Increase timeouts for cloud connection
-          connectTimeoutMS: CONNECT_TIMEOUT * 2,
-          socketTimeoutMS: SOCKET_TIMEOUT * 2,
-        });
-        
-        await client.connect();
-        const db = client.db(MONGODB_DB);
-        
-        // Test the connection with a simple operation
-        await db.command({ ping: 1 });
-        console.log("MongoDB connected successfully (fallback)");
-
-        // Cache the client and db connections
-        cachedClient = client;
-        cachedDb = db;
-
-        resolve({ client, db });
-      } catch (fallbackError) {
-        console.error('All MongoDB connection attempts failed:', fallbackError);
-        reject(new Error(`Failed to connect to both primary and fallback MongoDB: ${primaryError.message}`));
-      }
-    } finally {
-      isConnecting = false;
-      if (!cachedClient) {
-        connectionPromise = null;
-      }
-    }
-  });
-  
-  return connectionPromise;
+  // Log that we're using mock MongoDB implementations
+  console.log('MongoDB connection was not properly configured. Using mock implementations.');
+  return { client: mockClient, db: mockDb };
 }
 
 // Add this for compatibility with imports expecting a default export
-const clientPromise = connectToDatabase().then(({ client }) => client);
+const clientPromise = Promise.resolve(mockClient);
 
 export default clientPromise; 

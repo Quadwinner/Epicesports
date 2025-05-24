@@ -1,310 +1,347 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
 
 export default function CareersPage() {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Generate deterministic particles for background
+  const particles = Array.from({ length: 26 }, (_, i) => ({
+    id: i,
+    left: (i * 14.3) % 100,
+    top: (i * 6.7) % 100,
+    delay: (i * 0.21) % 2,
+    duration: 4.8 + (i % 3),
+  }));
+
+  const positions = [
+    {
+      id: 1,
+      title: 'Tournament Coordinator',
+      type: 'Full-time • Remote',
+      description: 'We\'re looking for an experienced tournament coordinator to help us organize and manage our online gaming events. You\'ll be responsible for scheduling, rule enforcement, and ensuring smooth tournament operations.',
+      requirements: [
+        '2+ years experience in esports tournament management',
+        'Strong knowledge of competitive gaming rules',
+        'Excellent communication and conflict resolution skills'
+      ],
+      gradient: 'from-blue-500 to-purple-500',
+      icon: '🏆'
+    },
+    {
+      id: 2,
+      title: 'Community Manager',
+      type: 'Full-time • Remote',
+      description: 'We\'re seeking a passionate community manager to build and nurture our growing community of gamers. You\'ll be responsible for social media management, community engagement, and content creation.',
+      requirements: [
+        '2+ years experience in community management',
+        'Strong social media presence and content creation skills',
+        'Passionate about gaming and esports'
+      ],
+      gradient: 'from-green-500 to-teal-500',
+      icon: '👥'
+    },
+    {
+      id: 3,
+      title: 'Web Developer',
+      type: 'Full-time • Remote',
+      description: 'We\'re looking for a skilled web developer to join our team and help build and maintain our online platform. You\'ll be responsible for developing new features, fixing bugs, and ensuring the platform runs smoothly.',
+      requirements: [
+        '3+ years experience in web development',
+        'Proficient in React, Next.js, and TypeScript',
+        'Experience with database design and API development'
+      ],
+      gradient: 'from-yellow-500 to-orange-500',
+      icon: '💻'
+    },
+    {
+      id: 4,
+      title: 'Marketing Specialist',
+      type: 'Full-time • Remote',
+      description: 'We\'re seeking a marketing specialist to help us grow our platform. You\'ll be responsible for developing and implementing marketing strategies, managing campaigns, and analyzing results.',
+      requirements: [
+        '2+ years experience in digital marketing',
+        'Experience with social media marketing and content creation',
+        'Analytical mindset and data-driven approach'
+      ],
+      gradient: 'from-pink-500 to-red-500',
+      icon: '📈'
+    }
+  ];
+
+  const values = [
+    {
+      title: 'Innovation',
+      description: 'We constantly push boundaries and explore new ways to improve the esports experience for everyone.',
+      icon: '⚡',
+      gradient: 'from-blue-500 to-purple-500'
+    },
+    {
+      title: 'Community',
+      description: 'We believe in building inclusive, supportive communities that help gamers connect and grow together.',
+      icon: '🤝',
+      gradient: 'from-green-500 to-teal-500'
+    },
+    {
+      title: 'Excellence',
+      description: 'We strive for excellence in everything we do, from our platform to our tournaments and events.',
+      icon: '🎯',
+      gradient: 'from-yellow-500 to-orange-500'
+    }
+  ];
+
   return (
-    <div className="bg-slate-900 text-white min-h-screen">
-      {/* Hero Section */}
-      <section className="relative py-24">
-        <div className="absolute inset-0 z-0 bg-gradient-to-b from-slate-900 to-slate-800"></div>
-        <div className="container mx-auto px-4 z-10 relative">
-          <motion.div 
-            className="max-w-3xl mx-auto text-center"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
-            <h1 className="text-5xl font-bold mb-6">Join Our <span className="text-orange-500">Team</span></h1>
-            <p className="text-xl text-gray-300 mb-8">
-              Help us build the future of esports in India. We're looking for passionate and talented individuals to join our growing team.
-            </p>
-          </motion.div>
-        </div>
-      </section>
+    <div className="bg-dark-950 text-white min-h-screen relative overflow-hidden">
+      {/* Animated Background */}
+      <div className="fixed inset-0 z-0">
+        <div className="absolute inset-0 bg-gradient-to-br from-dark-900 via-dark-950 to-black"></div>
+        {mounted && (
+          <div className="absolute inset-0 opacity-20">
+            {particles.map((particle) => (
+              <motion.div
+                key={particle.id}
+                className="absolute w-1 h-1 bg-neon-blue rounded-full"
+                style={{
+                  left: `${particle.left}%`,
+                  top: `${particle.top}%`,
+                }}
+                animate={{
+                  scale: [0, 1, 0],
+                  opacity: [0, 0.8, 0],
+                }}
+                transition={{
+                  duration: particle.duration,
+                  repeat: Infinity,
+                  delay: particle.delay,
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
 
-      {/* Open Positions Section */}
-      <section className="py-16 bg-slate-800">
-        <div className="container mx-auto px-4">
-          <motion.div 
-            className="text-center mb-16"
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-          >
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">Open Positions</h2>
-            <p className="text-gray-300 max-w-2xl mx-auto">
-              We're constantly looking for talented individuals to join our team. Check out our current openings below.
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Position Card 1 */}
+      {/* Content */}
+      <div className="relative z-10 pt-20">
+        {/* Hero Section */}
+        <section className="relative py-20 bg-hero-gradient border-b border-neon-blue/20">
+          <div className="container mx-auto px-4">
             <motion.div 
-              className="bg-slate-700 rounded-lg overflow-hidden p-8 border-l-4 border-orange-500"
-              initial={{ opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
+              className="text-center max-w-4xl mx-auto"
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8 }}
+            >
+              <h1 className="hero-title mb-6">
+                <span className="block">Join Our</span>
+                <span className="block text-gradient">Team</span>
+              </h1>
+              <p className="text-xl md:text-2xl text-gray-300 mb-8 leading-relaxed">
+                Help us build the future of esports in India. We're looking for passionate and talented individuals to join our growing team.
+              </p>
+              
+              <motion.div 
+                className="flex flex-wrap justify-center gap-4"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.6, delay: 0.3 }}
+              >
+                {[
+                  { label: 'Open Positions', count: '4+', icon: '💼' },
+                  { label: 'Team Members', count: '25+', icon: '👥' },
+                  { label: 'Remote Work', count: '100%', icon: '🌍' },
+                ].map((stat, index) => (
+                  <div key={index} className="glass-effect px-6 py-3 rounded-xl border border-neon-blue/20">
+                    <span className="text-2xl mr-2">{stat.icon}</span>
+                    <span className="font-bold text-neon-blue">{stat.count}</span>
+                    <span className="text-gray-300 ml-2">{stat.label}</span>
+                  </div>
+                ))}
+              </motion.div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Open Positions Section */}
+        <section className="py-20">
+          <div className="container mx-auto px-4">
+            <motion.div 
+              className="text-center mb-16"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.8 }}
-              whileHover={{ y: -5 }}
             >
-              <h3 className="text-2xl font-bold mb-3">Tournament Coordinator</h3>
-              <p className="text-orange-400 mb-4">Full-time • Remote</p>
-              <p className="text-gray-300 mb-6">
-                We're looking for an experienced tournament coordinator to help us organize and manage our online gaming events. You'll be responsible for scheduling, rule enforcement, and ensuring smooth tournament operations.
+              <h2 className="section-title">Open Positions</h2>
+              <p className="text-gray-400 max-w-2xl mx-auto text-lg">
+                We're constantly looking for talented individuals to join our team. Check out our current openings below.
               </p>
-              <ul className="text-gray-300 mb-6 space-y-2">
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  2+ years experience in esports tournament management
-                </li>
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  Strong knowledge of competitive gaming rules
-                </li>
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  Excellent communication and conflict resolution skills
-                </li>
-              </ul>
-              <Link 
-                href="mailto:shubhamkush012@gmail.com?subject=Application for Tournament Coordinator"
-                className="inline-block bg-orange-500 text-white px-6 py-3 rounded-md font-semibold hover:bg-orange-600 transition-colors"
-              >
-                Apply Now
-              </Link>
             </motion.div>
 
-            {/* Position Card 2 */}
-            <motion.div 
-              className="bg-slate-700 rounded-lg overflow-hidden p-8 border-l-4 border-orange-500"
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.8, delay: 0.2 }}
-              whileHover={{ y: -5 }}
-            >
-              <h3 className="text-2xl font-bold mb-3">Community Manager</h3>
-              <p className="text-orange-400 mb-4">Full-time • Remote</p>
-              <p className="text-gray-300 mb-6">
-                We're seeking a passionate community manager to build and nurture our growing community of gamers. You'll be responsible for social media management, community engagement, and content creation.
-              </p>
-              <ul className="text-gray-300 mb-6 space-y-2">
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  2+ years experience in community management
-                </li>
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  Strong social media presence and content creation skills
-                </li>
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  Passionate about gaming and esports
-                </li>
-              </ul>
-              <Link 
-                href="mailto:shubhamkush012@gmail.com?subject=Application for Community Manager"
-                className="inline-block bg-orange-500 text-white px-6 py-3 rounded-md font-semibold hover:bg-orange-600 transition-colors"
-              >
-                Apply Now
-              </Link>
-            </motion.div>
-
-            {/* Position Card 3 */}
-            <motion.div 
-              className="bg-slate-700 rounded-lg overflow-hidden p-8 border-l-4 border-orange-500"
-              initial={{ opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.8, delay: 0.3 }}
-              whileHover={{ y: -5 }}
-            >
-              <h3 className="text-2xl font-bold mb-3">Web Developer</h3>
-              <p className="text-orange-400 mb-4">Full-time • Remote</p>
-              <p className="text-gray-300 mb-6">
-                We're looking for a skilled web developer to join our team and help build and maintain our online platform. You'll be responsible for developing new features, fixing bugs, and ensuring the platform runs smoothly.
-              </p>
-              <ul className="text-gray-300 mb-6 space-y-2">
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  3+ years experience in web development
-                </li>
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  Proficient in React, Next.js, and TypeScript
-                </li>
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  Experience with database design and API development
-                </li>
-              </ul>
-              <Link 
-                href="mailto:shubhamkush012@gmail.com?subject=Application for Web Developer"
-                className="inline-block bg-orange-500 text-white px-6 py-3 rounded-md font-semibold hover:bg-orange-600 transition-colors"
-              >
-                Apply Now
-              </Link>
-            </motion.div>
-
-            {/* Position Card 4 */}
-            <motion.div 
-              className="bg-slate-700 rounded-lg overflow-hidden p-8 border-l-4 border-orange-500"
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.8, delay: 0.4 }}
-              whileHover={{ y: -5 }}
-            >
-              <h3 className="text-2xl font-bold mb-3">Marketing Specialist</h3>
-              <p className="text-orange-400 mb-4">Full-time • Remote</p>
-              <p className="text-gray-300 mb-6">
-                We're seeking a marketing specialist to help us grow our platform. You'll be responsible for developing and implementing marketing strategies, managing campaigns, and analyzing results.
-              </p>
-              <ul className="text-gray-300 mb-6 space-y-2">
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  2+ years experience in digital marketing
-                </li>
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  Experience with social media marketing and content creation
-                </li>
-                <li className="flex items-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-500 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  Analytical mindset and data-driven approach
-                </li>
-              </ul>
-              <Link 
-                href="mailto:shubhamkush012@gmail.com?subject=Application for Marketing Specialist"
-                className="inline-block bg-orange-500 text-white px-6 py-3 rounded-md font-semibold hover:bg-orange-600 transition-colors"
-              >
-                Apply Now
-              </Link>
-            </motion.div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {positions.map((position, index) => (
+                <motion.div 
+                  key={position.id}
+                  className="card-gaming group relative overflow-hidden"
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.6, delay: index * 0.1 }}
+                  whileHover={{ y: -5 }}
+                >
+                  <div className={`absolute inset-0 bg-gradient-to-br ${position.gradient} opacity-10 group-hover:opacity-20 transition-opacity`}></div>
+                  <div className="relative z-10">
+                    <div className="flex items-center mb-4">
+                      <div className={`w-12 h-12 bg-gradient-to-br ${position.gradient} rounded-xl flex items-center justify-center text-2xl mr-4`}>
+                        {position.icon}
+                      </div>
+                      <div>
+                        <h3 className="text-2xl font-bold text-white group-hover:text-neon-blue transition-colors">{position.title}</h3>
+                        <p className="text-neon-blue font-medium">{position.type}</p>
+                      </div>
+                    </div>
+                    
+                    <p className="text-gray-400 mb-6 leading-relaxed">{position.description}</p>
+                    
+                    <ul className="space-y-3 mb-8">
+                      {position.requirements.map((req, reqIndex) => (
+                        <li key={reqIndex} className="flex items-start text-gray-300">
+                          <div className="w-2 h-2 bg-neon-blue rounded-full mt-2 mr-3 flex-shrink-0"></div>
+                          {req}
+                        </li>
+                      ))}
+                    </ul>
+                    
+                    <Link 
+                      href={`mailto:shubhamkush012@gmail.com?subject=Application for ${position.title}`}
+                      className="btn-gaming w-full text-center"
+                    >
+                      Apply Now
+                    </Link>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Contact Section */}
-      <section className="py-16">
-        <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto text-center">
-            <h2 className="text-3xl font-bold mb-6">Don't See a Match?</h2>
-            <p className="text-gray-300 mb-8">
-              We're always looking for talented individuals to join our team. If you don't see a position that matches your skills but think you'd be a great fit, we'd still love to hear from you!
-            </p>
-            <Link 
-              href="mailto:shubhamkush012@gmail.com?subject=Open Application for EpicEsports"
-              className="inline-block bg-orange-500 text-white px-8 py-3 rounded-md font-semibold hover:bg-orange-600 transition-colors"
-            >
-              Send Open Application
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Values Section */}
-      <section className="py-16 bg-slate-800">
-        <div className="container mx-auto px-4">
-          <motion.div 
-            className="text-center mb-16"
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-          >
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">Our Values</h2>
-            <p className="text-gray-300 max-w-2xl mx-auto">
-              At EpicEsports India, we're guided by these core values that shape everything we do.
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        {/* Contact Section */}
+        <section className="py-20 bg-hero-gradient border-y border-neon-blue/20">
+          <div className="container mx-auto px-4">
             <motion.div 
-              className="p-6 text-center"
+              className="text-center max-w-3xl mx-auto"
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
+              transition={{ duration: 0.8 }}
             >
-              <div className="bg-orange-500 w-16 h-16 rounded-full mx-auto mb-6 flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-bold mb-3">Innovation</h3>
-              <p className="text-gray-300">
-                We constantly push boundaries and explore new ways to improve the esports experience for everyone.
+              <h2 className="text-3xl lg:text-4xl font-bold mb-6 text-gradient">Don't See a Match?</h2>
+              <p className="text-gray-300 mb-8 text-lg leading-relaxed">
+                We're always looking for talented individuals to join our team. If you don't see a position that matches your skills but think you'd be a great fit, we'd still love to hear from you!
               </p>
-            </motion.div>
-
-            <motion.div 
-              className="p-6 text-center"
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-            >
-              <div className="bg-orange-500 w-16 h-16 rounded-full mx-auto mb-6 flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-bold mb-3">Community</h3>
-              <p className="text-gray-300">
-                We believe in building inclusive, supportive communities that help gamers connect and grow together.
-              </p>
-            </motion.div>
-
-            <motion.div 
-              className="p-6 text-center"
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.4 }}
-            >
-              <div className="bg-orange-500 w-16 h-16 rounded-full mx-auto mb-6 flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-bold mb-3">Excellence</h3>
-              <p className="text-gray-300">
-                We strive for excellence in everything we do, from our platform to our tournaments and events.
-              </p>
+              <Link 
+                href="mailto:shubhamkush012@gmail.com?subject=Open Application for EpicEsports"
+                className="btn-gaming text-lg px-8 py-4"
+              >
+                <span className="mr-2">📧</span>
+                Send Open Application
+              </Link>
             </motion.div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        {/* Values Section */}
+        <section className="py-20">
+          <div className="container mx-auto px-4">
+            <motion.div 
+              className="text-center mb-16"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+            >
+              <h2 className="section-title">Our Values</h2>
+              <p className="text-gray-400 max-w-2xl mx-auto text-lg">
+                At EpicEsports India, we're guided by these core values that shape everything we do.
+              </p>
+            </motion.div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              {values.map((value, index) => (
+                <motion.div 
+                  key={index}
+                  className="card-gaming group text-center relative overflow-hidden"
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.6, delay: index * 0.2 }}
+                  whileHover={{ y: -5 }}
+                >
+                  <div className={`absolute inset-0 bg-gradient-to-br ${value.gradient} opacity-10 group-hover:opacity-20 transition-opacity`}></div>
+                  <div className="relative z-10">
+                    <div className={`w-16 h-16 bg-gradient-to-br ${value.gradient} rounded-2xl mx-auto mb-6 flex items-center justify-center text-3xl glow-animation`}>
+                      {value.icon}
+                    </div>
+                    <h3 className="text-2xl font-bold mb-4 text-white group-hover:text-neon-blue transition-colors">{value.title}</h3>
+                    <p className="text-gray-400 leading-relaxed">{value.description}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Benefits Section */}
+        <section className="py-20 bg-hero-gradient border-y border-neon-blue/20">
+          <div className="container mx-auto px-4">
+            <motion.div 
+              className="text-center mb-16"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+            >
+              <h2 className="section-title">Why Work With Us?</h2>
+              <p className="text-gray-400 max-w-2xl mx-auto text-lg">
+                We offer competitive benefits and a great work environment for our team members.
+              </p>
+            </motion.div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[
+                { icon: '🏠', title: 'Remote Work', desc: 'Work from anywhere in India' },
+                { icon: '💰', title: 'Competitive Pay', desc: 'Market-rate salaries and bonuses' },
+                { icon: '📚', title: 'Learning Budget', desc: 'Annual budget for courses and conferences' },
+                { icon: '🎮', title: 'Gaming Perks', desc: 'Free access to tournaments and events' },
+                { icon: '⏰', title: 'Flexible Hours', desc: 'Work when you\'re most productive' },
+                { icon: '🏥', title: 'Health Benefits', desc: 'Comprehensive health insurance' },
+                { icon: '🌱', title: 'Growth Path', desc: 'Clear career progression opportunities' },
+                { icon: '🎉', title: 'Team Events', desc: 'Regular team building activities' },
+              ].map((benefit, index) => (
+                <motion.div 
+                  key={index}
+                  className="glass-effect p-6 rounded-xl border border-neon-blue/20 text-center group hover:border-neon-blue/50 transition-all"
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.4, delay: index * 0.1 }}
+                  whileHover={{ y: -3 }}
+                >
+                  <div className="text-3xl mb-3">{benefit.icon}</div>
+                  <h4 className="font-bold text-white mb-2 group-hover:text-neon-blue transition-colors">{benefit.title}</h4>
+                  <p className="text-gray-400 text-sm">{benefit.desc}</p>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

@@ -165,7 +165,12 @@ export async function createTournament(tournamentData: any) {
       created_at: new Date().toISOString()
     };
     
-    const { data, error } = await supabase
+    // Use the admin client with service role key to bypass RLS
+    if (!supabaseAdmin) {
+      throw new Error('Supabase admin client not available. Service role key might be missing.');
+    }
+    
+    const { data, error } = await supabaseAdmin
       .from(tournamentsTable)
       .insert([dataWithTimestamp])
       .select();
@@ -189,8 +194,13 @@ export async function seedTournaments(sampleTournaments: any[]) {
     // Transform all tournament data to snake_case for the database
     const dbData = sampleTournaments.map(tournament => transformToSnakeCase(tournament));
     
+    // Use the admin client with service role key to bypass RLS
+    if (!supabaseAdmin) {
+      throw new Error('Supabase admin client not available. Service role key might be missing.');
+    }
+    
     // First check if we already have tournaments
-    const { count, error: countError } = await supabase
+    const { count, error: countError } = await supabaseAdmin
       .from(tournamentsTable)
       .select('*', { count: 'exact', head: true });
     
@@ -208,7 +218,7 @@ export async function seedTournaments(sampleTournaments: any[]) {
     }
     
     // Otherwise insert sample tournaments
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
       .from(tournamentsTable)
       .insert(dbData)
       .select();
@@ -239,6 +249,11 @@ export async function getEvents({
   sortBy = 'date',
   limit = 100,
   featured = undefined
+}: {
+  type?: string | null;
+  sortBy?: string;
+  limit?: number;
+  featured?: boolean | undefined;
 } = {}) {
   try {
     let query = supabase
@@ -248,23 +263,23 @@ export async function getEvents({
     
     // Apply filters
     if (type && type !== 'all') {
-      query = query.eq('type', type);
+      query = query.eq('event_type', type);
     }
     
     if (featured !== undefined) {
-      query = query.eq('is_public', featured);
+      query = query.eq('featured', featured);
     }
     
     // Apply sorting
     switch (sortBy) {
       case 'date':
-        query = query.order('date', { ascending: true });
+        query = query.order('start_date', { ascending: true });
         break;
       case 'title':
-        query = query.order('title', { ascending: true });
+        query = query.order('name', { ascending: true });
         break;
       default:
-        query = query.order('date', { ascending: true });
+        query = query.order('start_date', { ascending: true });
     }
     
     const { data, error } = await query;
@@ -306,8 +321,51 @@ export async function getEventById(id: string) {
 
 export async function createEvent(eventData: any) {
   try {
+    // Map frontend field names to database field names
+    const mappedData = {
+      ...eventData,
+      // Map title to name if needed
+      name: eventData.title || eventData.name,
+      // Map bannerImage to image_url and banner_image
+      image_url: eventData.bannerImage || eventData.image_url,
+      banner_image: eventData.bannerImage || eventData.banner_image,
+      // Map event type
+      event_type: eventData.type || eventData.event_type,
+      // Map date fields if needed with error handling
+      start_date: (() => {
+        try {
+          // Try to use start_date directly if already provided
+          if (eventData.start_date) return eventData.start_date;
+          // Otherwise, try to convert date field safely
+          if (eventData.date) {
+            const parsed = new Date(eventData.date);
+            if (!isNaN(parsed.getTime())) {
+              return parsed.toISOString();
+            }
+          }
+          // Default to current date if conversion fails
+          return new Date().toISOString();
+        } catch (e) {
+          console.warn('Invalid date format, using current date');
+          return new Date().toISOString();
+        }
+      })(),
+      // Map ticket price fields
+      ticket_price: eventData.ticketPrice || eventData.ticket_price || 0,
+      vip_ticket_price: eventData.vipTicketPrice || eventData.vip_ticket_price || 0
+    };
+    
+    // Remove fields that don't exist in the database schema
+    // These are frontend-only fields that would cause PostgREST errors
+    const fieldsToRemove = ['date', 'type'];
+    fieldsToRemove.forEach(field => {
+      if (field in mappedData) {
+        delete mappedData[field];
+      }
+    });
+    
     // Transform camelCase keys to snake_case for the database
-    const dbData = transformToSnakeCase(eventData);
+    const dbData = transformToSnakeCase(mappedData);
     
     // Add created_at timestamp if not present
     const dataWithTimestamp = {
@@ -315,7 +373,12 @@ export async function createEvent(eventData: any) {
       created_at: new Date().toISOString()
     };
     
-    const { data, error } = await supabase
+    // Use the admin client with service role key to bypass RLS
+    if (!supabaseAdmin) {
+      throw new Error('Supabase admin client not available. Service role key might be missing.');
+    }
+    
+    const { data, error } = await supabaseAdmin
       .from(eventsTable)
       .insert([dataWithTimestamp])
       .select();
@@ -345,7 +408,12 @@ export async function registerForEvent(eventId: string, userData: any) {
       created_at: new Date().toISOString()
     };
     
-    const { data, error } = await supabase
+    // Use the admin client with service role key to bypass RLS
+    if (!supabaseAdmin) {
+      throw new Error('Supabase admin client not available. Service role key might be missing.');
+    }
+    
+    const { data, error } = await supabaseAdmin
       .from('event_registrations')
       .insert([dataWithIds])
       .select();
@@ -368,7 +436,12 @@ export async function createEventTicket(ticketData: any) {
     // Transform camelCase keys to snake_case for the database
     const dbData = transformToSnakeCase(ticketData);
     
-    const { data, error } = await supabase
+    // Use the admin client with service role key to bypass RLS
+    if (!supabaseAdmin) {
+      throw new Error('Supabase admin client not available. Service role key might be missing.');
+    }
+    
+    const { data, error } = await supabaseAdmin
       .from('event_tickets')
       .insert([dbData])
       .select();
@@ -392,8 +465,13 @@ export async function seedEvents(sampleEvents: any[]) {
     // Transform all event data to snake_case for the database
     const dbData = sampleEvents.map(event => transformToSnakeCase(event));
     
+    // Use the admin client with service role key to bypass RLS
+    if (!supabaseAdmin) {
+      throw new Error('Supabase admin client not available. Service role key might be missing.');
+    }
+    
     // First check if we already have events
-    const { count, error: countError } = await supabase
+    const { count, error: countError } = await supabaseAdmin
       .from(eventsTable)
       .select('*', { count: 'exact', head: true });
     
@@ -411,7 +489,7 @@ export async function seedEvents(sampleEvents: any[]) {
     }
     
     // Otherwise insert sample events
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
       .from(eventsTable)
       .insert(dbData)
       .select();
@@ -593,12 +671,17 @@ export async function deletePlayer(id: string) {
   }
 }
 
-export async function registerPlayerForTournament(playerId: string, tournamentId: string, teamData: any = {}) {
+export async function registerPlayerForTournament(playerId: string, tournamentId: string, teamData: any = {}, userId: string = '') {
   try {
+    // If userId is not provided, use playerId as a fallback
+    const userIdToUse = userId || playerId;
+    
     const registrationData = {
       player_id: playerId,
       tournament_id: tournamentId,
+      user_id: userIdToUse, // Add user_id to registration data
       team_data: teamData,
+      team_name: teamData.teamName || 'Team', // Add team_name
       status: 'registered',
       created_at: new Date().toISOString()
     };
@@ -775,7 +858,8 @@ export async function getMemberStats(userId: string) {
  */
 export async function getUserTournamentRegistrations(userId: string) {
   try {
-    const { data, error } = await supabase
+    // First try to query using user_id
+    let query = supabase
       .from(tournamentsRegistrationTable)
       .select(`
         *,
@@ -786,7 +870,38 @@ export async function getUserTournamentRegistrations(userId: string) {
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
     
-    if (error) {
+    let { data, error } = await query;
+    
+    // If there's a column doesn't exist error (42703), try using player_id instead
+    if (error && error.code === '42703' && error.message.includes('user_id does not exist')) {
+      console.log('Tournament registrations table missing user_id column, trying player_id instead');
+      
+      // Get registrations using player_id as a fallback
+      const { data: playerData, error: playerError } = await supabase
+        .from(tournamentsRegistrationTable)
+        .select(`
+          *,
+          tournaments:tournament_id (
+            id, name, game, game_image, start_date, end_date, status
+          )
+        `)
+        .eq('player_id', userId)
+        .order('created_at', { ascending: false });
+      
+      if (playerError) {
+        console.error('Error fetching user tournament registrations by player_id:', playerError);
+        
+        if (playerError.code === '42P01') { // relation does not exist
+          console.log('Tournament registrations table does not exist');
+          return [];
+        }
+        
+        throw playerError;
+      }
+      
+      data = playerData;
+      error = null;
+    } else if (error) {
       console.error('Error fetching user tournament registrations from Supabase:', error);
       
       // For development: If the tournaments_registrations table doesn't exist

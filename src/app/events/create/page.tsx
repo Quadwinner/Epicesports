@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { createEvent } from '@/lib/supabase';
+import axios from 'axios';
 
 export default function CreateEventPage() {
   const router = useRouter();
@@ -27,15 +27,17 @@ export default function CreateEventPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    const checked = (e.target as HTMLInputElement).checked;
+    
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value
     }));
   };
   
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
@@ -44,25 +46,48 @@ export default function CreateEventPage() {
       // Prepare the data for submission
       const eventData = {
         ...formData,
+        // Map fields to match database column names
+        event_type: formData.type, // Use event_type instead of type
         // Convert numeric fields
         ticketPrice: formData.ticketPrice ? parseInt(formData.ticketPrice) : 0,
         vipTicketPrice: formData.vipTicketPrice ? parseInt(formData.vipTicketPrice) : 0,
         maxAttendees: formData.maxAttendees ? parseInt(formData.maxAttendees) : null,
-        // Add default fields
-        createdAt: new Date().toISOString(),
+        // Set start_date for backend compatibility
+        start_date: formData.date, // Use original string format
+        // Add JSON fields
         highlights: [],
         schedule: [],
         faqs: []
       };
       
-      const response = await createEvent(eventData);
-      console.log('Event created:', response);
+      // Create a new object without the 'type' property to avoid TypeScript errors
+      const cleanedEventData = { ...eventData };
+      // @ts-ignore - We know this property exists
+      delete cleanedEventData.type; // Remove original type field
       
-      // Redirect to the event page
-      router.push(`/events/${response.id}`);
-    } catch (err) {
+      // Use the API endpoint instead of direct Supabase call
+      const response = await axios.post('/api/events', cleanedEventData);
+      console.log('Event created:', response.data);
+      
+      // Redirect to the event page or events list
+      if (response.data.event && response.data.event.id) {
+        router.push(`/events/${response.data.event.id}`);
+      } else {
+        router.push('/events');
+      }
+    } catch (err: any) {
       console.error('Error creating event:', err);
-      setError('Failed to create event. Please try again.');
+      
+      // Extract error message from Axios error response if available
+      let errorMessage = 'Failed to create event. Please try again.';
+      if (err.response && err.response.data && err.response.data.error) {
+        errorMessage = err.response.data.error;
+        if (err.response.data.details) {
+          errorMessage += `: ${err.response.data.details}`;
+        }
+      }
+      
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -127,14 +152,14 @@ export default function CreateEventPage() {
                 <div>
                   <label className="block text-gray-300 mb-2">Event Date*</label>
                   <input
-                    type="text"
+                    type="date"
                     name="date"
                     value={formData.date}
                     onChange={handleInputChange}
-                    placeholder="e.g., May 15-20, 2023"
                     className="w-full px-4 py-2 rounded bg-slate-700 border border-slate-600 text-white"
                     required
                   />
+                  <p className="text-gray-400 text-sm mt-1">Format: YYYY-MM-DD</p>
                 </div>
                 
                 {/* Location */}

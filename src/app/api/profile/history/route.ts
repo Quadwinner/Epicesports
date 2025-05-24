@@ -29,8 +29,7 @@ export async function GET(req: NextRequest) {
     }
     
     // Get tournament registrations directly from the database
-    try {
-      // Direct query to the registrations table with user ID
+    try {      // Direct query to the registrations table with user ID
       const { data: registrations, error } = await supabase
         .from('registrations')
         .select(`

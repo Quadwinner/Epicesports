@@ -22,8 +22,18 @@ export default function RootLayout({
     <html lang="en">
       <body className={inter.className}>
         <AuthProvider>
-          <Toaster position="top-right" />
-          <div className="flex flex-col min-h-screen">
+          <Toaster 
+            position="top-right" 
+            toastOptions={{
+              style: {
+                background: 'rgba(30, 41, 59, 0.9)',
+                color: '#fff',
+                border: '1px solid rgba(0, 245, 255, 0.3)',
+                backdropFilter: 'blur(10px)',
+              },
+            }}
+          />
+          <div className="flex flex-col min-h-screen bg-dark-950">
             <Header />
             <main className="flex-grow">
               {children}

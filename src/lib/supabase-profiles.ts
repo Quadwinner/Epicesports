@@ -143,51 +143,27 @@ export async function createProfile(profileData: any) {
     // Validate UUID format for user_id
     try {
       // Dynamically import UUID package
-      const { validate, v4, v5 } = await import('uuid');
+      const { validate, v5 } = await import('uuid');
       
       // This will throw an error if not a valid UUID
       if (dbData.user_id && typeof dbData.user_id === 'string') {
         if (!validate(dbData.user_id)) {
           console.warn('Invalid UUID format for user_id:', dbData.user_id);
-          // Option 1: Generate a UUID v4 (completely random)
-          // dbData.user_id = v4();
           
-          // Option 2: Generate a UUID v5 (deterministic based on input)
+          // Generate a UUID v5 (deterministic based on input)
           // Use DNS namespace as per RFC4122
           const NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
-          dbData.user_id = v5(dbData.user_id, NAMESPACE);
-          console.log('Converted user_id to valid UUID:', dbData.user_id);
+          const oldUserId = dbData.user_id;
+          dbData.user_id = v5(oldUserId, NAMESPACE);
+          console.log(`Converted user_id ${oldUserId} to valid UUID: ${dbData.user_id}`);
         }
       }
     } catch (uuidError) {
       console.error('UUID validation error:', uuidError);
       
-      try {
-        // Try a different approach to generate a uuid
-        const randomBytes = await import('crypto').then(crypto => 
-          crypto.randomBytes(16).toString('hex')
-        );
-        
-        // Format the random bytes as a UUID v4 format
-        dbData.user_id = [
-          randomBytes.substring(0, 8),
-          randomBytes.substring(8, 12),
-          // Set the version bit to 4
-          '4' + randomBytes.substring(13, 16),
-          // Set the variant bit to 8, 9, A, or B
-          (parseInt(randomBytes.substring(16, 17), 16) & 0x3 | 0x8).toString(16) + randomBytes.substring(17, 20),
-          randomBytes.substring(20, 32)
-        ].join('-');
-        
-        console.log('Generated new UUID using crypto fallback:', dbData.user_id);
-      } catch (cryptoError) {
-        console.error('Crypto fallback error:', cryptoError);
-        // Last resort: use a timestamp-based ID
-        const timestamp = new Date().getTime();
-        const random = Math.floor(Math.random() * 10000);
-        dbData.user_id = `fallback-${timestamp}-${random}`;
-        console.warn('Using fallback non-UUID format. This may cause database errors:', dbData.user_id);
-      }
+      // Fallback to crypto.randomUUID()
+      dbData.user_id = crypto.randomUUID();
+      console.log('Generated new UUID using crypto.randomUUID():', dbData.user_id);
     }
     
     // Ensure social_links is a valid JSON array if provided
@@ -264,6 +240,16 @@ export async function updateProfile(userId: string, profileData: any) {
   try {
     // Transform camelCase keys to snake_case for the database
     const dbData = convertToSnakeCase(profileData);
+    
+    // Ensure social_links is a valid JSON array if provided
+    if (dbData.social_links) {
+      if (typeof dbData.social_links !== 'string') {
+        dbData.social_links = JSON.stringify(dbData.social_links);
+      }
+    } else {
+      // Set empty array if not provided
+      dbData.social_links = JSON.stringify([]);
+    }
     
     // Update the timestamp
     const dataWithTimestamp = {

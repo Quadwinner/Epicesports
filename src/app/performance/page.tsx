@@ -6,9 +6,67 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 
+// Define types for player data
+interface GameStats {
+  rank?: string;
+  winRate?: number;
+  kda?: string;
+  headshotPercentage?: number;
+  averageScore?: number;
+  mostPlayedAgent?: string;
+  avgKills?: number;
+  avgDeaths?: number;
+  avgAssists?: number;
+  totalMatches?: number;
+}
+
+interface MatchStats {
+  kills: number;
+  deaths: number;
+  assists: number;
+  acs: number;
+  agent: string;
+}
+
+interface RecentMatch {
+  id: string | number;
+  date: string;
+  map: string;
+  mode: string;
+  result: string;
+  score: string;
+  stats: MatchStats;
+}
+
+interface AgentStat {
+  agent: string;
+  matches: number;
+  winRate: number;
+  kd: string;
+  averageKDA?: string;
+  avgAcs?: number;
+  image?: string;
+}
+
+interface WinHistoryItem {
+  month: string;
+  winRate: number;
+}
+
+interface PlayerData {
+  username: string;
+  displayName: string;
+  mainGame: string;
+  isPremium: boolean;
+  gameStats: GameStats;
+  recentMatches: RecentMatch[];
+  agentStats: AgentStat[];
+  winHistory: WinHistoryItem[];
+}
+
 export default function PerformancePage() {
   const [activeGame, setActiveGame] = useState('valorant');
-  const [playerData, setPlayerData] = useState(null);
+  const [playerData, setPlayerData] = useState<PlayerData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [username, setUsername] = useState('ShubhamGamer'); // Default username or can be dynamic
@@ -28,12 +86,12 @@ export default function PerformancePage() {
     const fetchPlayerData = async () => {
       try {
         setLoading(true);
-        const response = await axios.get(`/api/players/${username}/statistics?game=${activeGame}`);
+        const response = await axios.get(`/api/players/username/${username}/statistics?game=${activeGame}`);
         setPlayerData(response.data);
         setError('');
       } catch (err) {
         console.error('Error fetching player data:', err);
-        setError('Failed to load player data');
+        setError('Failed to load player data. Using fallback data.');
         // Fallback to sample data if API fails
         setPlayerData(null);
       } finally {
@@ -197,47 +255,47 @@ export default function PerformancePage() {
   ];
 
   // Helper function to get most played agent
-  function getMostPlayedAgent(agentStats) {
+  function getMostPlayedAgent(agentStats: AgentStat[] | undefined): string {
     if (!agentStats || !agentStats.length) return 'Jett';
-    return agentStats.sort((a, b) => b.matches - a.matches)[0].agent;
+    return agentStats.sort((a: AgentStat, b: AgentStat) => b.matches - a.matches)[0].agent;
   }
 
   // Helper function to calculate average kills
-  function calculateAvgKills(matches) {
+  function calculateAvgKills(matches: RecentMatch[] | undefined): string {
     if (!matches || !matches.length) return '18.5';
-    const totalKills = matches.reduce((sum, match) => sum + match.kills, 0);
+    const totalKills = matches.reduce((sum: number, match: RecentMatch) => sum + match.stats.kills, 0);
     return (totalKills / matches.length).toFixed(1);
   }
 
   // Helper function to calculate average deaths
-  function calculateAvgDeaths(matches) {
+  function calculateAvgDeaths(matches: RecentMatch[] | undefined): string {
     if (!matches || !matches.length) return '10.3';
-    const totalDeaths = matches.reduce((sum, match) => sum + match.deaths, 0);
+    const totalDeaths = matches.reduce((sum: number, match: RecentMatch) => sum + match.stats.deaths, 0);
     return (totalDeaths / matches.length).toFixed(1);
   }
 
   // Helper function to calculate average assists
-  function calculateAvgAssists(matches) {
+  function calculateAvgAssists(matches: RecentMatch[] | undefined): string {
     if (!matches || !matches.length) return '7.2';
-    const totalAssists = matches.reduce((sum, match) => sum + match.assists, 0);
+    const totalAssists = matches.reduce((sum: number, match: RecentMatch) => sum + match.stats.assists, 0);
     return (totalAssists / matches.length).toFixed(1);
   }
 
   // Helper function to calculate ACS (Average Combat Score)
-  function calculateACS(match) {
+  function calculateACS(match: RecentMatch | undefined): number {
     if (!match) return 235;
     // Simple formula: (kills * 200 + assists * 50) / rounds
     const rounds = parseInt(match.score?.split('-')[0]) + parseInt(match.score?.split('-')[1]) || 20;
-    return Math.round((match.kills * 200 + match.assists * 50) / rounds);
+    return Math.round((match.stats.kills * 200 + match.stats.assists * 50) / rounds);
   }
 
   // Helper function to format date
-  function formatDate(dateString) {
+  function formatDate(dateString: string | undefined): string {
     if (!dateString) return '2 hours ago';
     
     const date = new Date(dateString);
     const now = new Date();
-    const diffTime = Math.abs(now - date);
+    const diffTime = Math.abs(now.getTime() - date.getTime());
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
     
     if (diffDays === 0) {
@@ -248,26 +306,32 @@ export default function PerformancePage() {
       return 'Yesterday';
     } else if (diffDays < 7) {
       return `${diffDays} days ago`;
-    } else {
-      return date.toLocaleDateString();
     }
+    return date.toLocaleDateString();
   }
 
-  // Function to get agent class color
-  const getAgentClassColor = (agent) => {
-    const classes = {
-      'Jett': 'bg-blue-500',
-      'Reyna': 'bg-purple-500',
-      'Chamber': 'bg-yellow-500',
-      'Sage': 'bg-green-500',
-      'Omen': 'bg-indigo-500'
+  // Agent class color mapping
+  const getAgentClassColor = (agent: string): string => {
+    const agentColors: Record<string, string> = {
+      'Jett': 'bg-blue-600/50 text-white',
+      'Reyna': 'bg-purple-600/50 text-white',
+      'Chamber': 'bg-yellow-600/50 text-white',
+      'Sage': 'bg-teal-600/50 text-white',
+      'Omen': 'bg-indigo-600/50 text-white',
+      'Phoenix': 'bg-orange-600/50 text-white',
+      'Raze': 'bg-amber-600/50 text-white',
+      'Sova': 'bg-blue-700/50 text-white',
+      'default': 'bg-gray-600/50 text-white'
     };
-    return classes[agent] || 'bg-gray-500';
+    
+    return agentColors[agent] || agentColors['default'];
   };
 
-  // Function to get result color
-  const getResultColor = (result) => {
-    return result === 'Win' ? 'text-green-400' : 'text-red-400';
+  // Result color mapping
+  const getResultColor = (result: string): string => {
+    return result.toLowerCase() === 'win' 
+      ? 'text-green-500' 
+      : 'text-red-500';
   };
 
   // Display loading state
@@ -470,7 +534,7 @@ export default function PerformancePage() {
                       <tr key={match.id} className="border-b border-slate-700 hover:bg-slate-700 transition-colors">
                         <td className="py-3">
                           <div>{match.mode}</div>
-                          <div className="text-gray-400 text-xs">{match.date}</div>
+                          <div className="text-gray-400 text-xs">{formatDate(match.date)}</div>
                         </td>
                         <td>{match.map}</td>
                         <td>
@@ -479,7 +543,7 @@ export default function PerformancePage() {
                           </span>
                         </td>
                         <td>{match.stats.kills}/{match.stats.deaths}/{match.stats.assists}</td>
-                        <td>{match.stats.acs}</td>
+                        <td>{calculateACS(match)}</td>
                         <td>
                           <div className={`inline-block px-2 py-1 rounded text-xs ${getAgentClassColor(match.stats.agent)}`}>
                             {match.stats.agent}

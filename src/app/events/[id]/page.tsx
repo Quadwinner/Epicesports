@@ -51,7 +51,19 @@ export default function EventDetailPage() {
     }
   }, [eventId]);
   
-  const handleInputChange = (e) => {
+  // Helper function to get event type safely
+  const getEventType = () => {
+    if (!event) return "Event";
+    return event.event_type || event.type || "Event";
+  };
+  
+  // Format event type with capitalized first letter
+  const formatEventType = () => {
+    const eventType = getEventType();
+    return eventType.charAt(0).toUpperCase() + eventType.slice(1);
+  };
+  
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setRegistrationForm(prev => ({
       ...prev,
@@ -59,7 +71,7 @@ export default function EventDetailPage() {
     }));
   };
   
-  const handleRegistration = async (e) => {
+  const handleRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegistering(true);
     
@@ -178,7 +190,7 @@ export default function EventDetailPage() {
             className="brightness-50"
           />
           <div className="absolute top-0 right-0 bg-orange-500 text-white px-4 py-2 z-10 rounded-bl-lg">
-            {event.type.charAt(0).toUpperCase() + event.type.slice(1)}
+            {formatEventType()}
           </div>
         </div>
         
@@ -279,9 +291,7 @@ export default function EventDetailPage() {
                       <div className="mt-6">
                         <h3 className="text-xl font-semibold mb-3">Event Highlights</h3>
                         <ul className="list-disc list-inside space-y-2 text-gray-300">
-                          {event.highlights.map((highlight, index) => (
-                            <li key={index}>{highlight}</li>
-                          ))}
+                                                    {event.highlights.map((highlight: string, index: number) => (                            <li key={index}>{highlight}</li>                          ))}
                         </ul>
                       </div>
                     )}
@@ -293,7 +303,7 @@ export default function EventDetailPage() {
                     <h2 className="text-2xl font-bold mb-4">Event Schedule</h2>
                     {event.schedule ? (
                       <div className="space-y-6">
-                        {event.schedule.map((item, index) => (
+                        {event.schedule.map((item: {time: string, title: string, description: string}, index: number) => (
                           <div key={index} className="border-b border-slate-700 pb-4 mb-4 last:border-0">
                             <div className="flex items-start">
                               <div className="bg-orange-500 text-white text-lg font-bold rounded px-3 py-1 mr-4">
@@ -318,7 +328,7 @@ export default function EventDetailPage() {
                     <h2 className="text-2xl font-bold mb-4">Frequently Asked Questions</h2>
                     {event.faqs ? (
                       <div className="space-y-6">
-                        {event.faqs.map((faq, index) => (
+                        {event.faqs.map((faq: {question: string, answer: string}, index: number) => (
                           <div key={index} className="border-b border-slate-700 pb-4 last:border-0">
                             <h3 className="text-lg font-semibold mb-2">{faq.question}</h3>
                             <p className="text-gray-300">{faq.answer}</p>
@@ -428,7 +438,7 @@ export default function EventDetailPage() {
                   
                   <div>
                     <h3 className="text-lg font-semibold text-orange-500">Category</h3>
-                    <p>{event.type.charAt(0).toUpperCase() + event.type.slice(1)}</p>
+                    <p>{formatEventType()}</p>
                   </div>
                   
                   {event.maxAttendees && (
