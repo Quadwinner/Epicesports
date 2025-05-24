@@ -10,17 +10,24 @@ const nextConfig = {
     // your project has TypeScript errors.
     ignoreBuildErrors: true,
   },
-  // Completely disable static optimization
+  // Force dynamic rendering for all pages
   experimental: {
     appDir: true,
     serverComponentsExternalPackages: [],
+    // Disable static optimization completely
+    isrMemoryCacheSize: 0,
   },
-  // Force all pages to be dynamic
+  // Disable all static generation
   generateStaticParams: false,
-  // Disable static exports
-  trailingSlash: false,
+  // Force server-side rendering
+  output: 'standalone',
   // Custom webpack config to handle problematic imports
   webpack: (config, { isServer, dev }) => {
+    // Disable static optimization in webpack
+    config.optimization = config.optimization || {};
+    config.optimization.usedExports = false;
+    config.optimization.sideEffects = false;
+    
     if (!isServer) {
       // Don't resolve 'fs' module on the client to prevent this error on build
       config.resolve.fallback = {
@@ -33,21 +40,6 @@ const nextConfig = {
         'canvas': false,
         'mongodb-client-encryption': false,
         aws4: false,
-      };
-    }
-    
-    // Ignore problematic chunks during build
-    if (!dev && !isServer) {
-      config.optimization = {
-        ...config.optimization,
-        splitChunks: {
-          ...config.optimization.splitChunks,
-          cacheGroups: {
-            ...config.optimization.splitChunks.cacheGroups,
-            default: false,
-            vendors: false,
-          },
-        },
       };
     }
     
