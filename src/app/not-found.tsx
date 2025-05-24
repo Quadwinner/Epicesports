@@ -1,5 +1,8 @@
 import Link from 'next/link';
 
+// Force dynamic rendering to avoid static generation issues
+export const dynamic = 'force-dynamic';
+
 export default function NotFound() {
   return (
     <div className="bg-dark-950 min-h-screen text-white relative overflow-hidden">

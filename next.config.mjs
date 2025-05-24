@@ -10,7 +10,17 @@ const nextConfig = {
     // your project has TypeScript errors.
     ignoreBuildErrors: true,
   },
-  webpack: (config, { isServer }) => {
+  // Completely disable static optimization
+  experimental: {
+    appDir: true,
+    serverComponentsExternalPackages: [],
+  },
+  // Force all pages to be dynamic
+  generateStaticParams: false,
+  // Disable static exports
+  trailingSlash: false,
+  // Custom webpack config to handle problematic imports
+  webpack: (config, { isServer, dev }) => {
     if (!isServer) {
       // Don't resolve 'fs' module on the client to prevent this error on build
       config.resolve.fallback = {
@@ -25,6 +35,22 @@ const nextConfig = {
         aws4: false,
       };
     }
+    
+    // Ignore problematic chunks during build
+    if (!dev && !isServer) {
+      config.optimization = {
+        ...config.optimization,
+        splitChunks: {
+          ...config.optimization.splitChunks,
+          cacheGroups: {
+            ...config.optimization.splitChunks.cacheGroups,
+            default: false,
+            vendors: false,
+          },
+        },
+      };
+    }
+    
     return config;
   },
 };

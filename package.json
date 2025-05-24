@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "NEXT_PRIVATE_STANDALONE=true next build",
+    "build:safe": "next build --no-lint",
     "start": "next start",
     "lint": "next lint"
   },

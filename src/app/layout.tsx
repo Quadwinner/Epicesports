@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   description: "EpicEsports India is the leading platform for competitive gaming in India, hosting tournaments for Valorant, BGMI, and more.",
 };
 
+// Force dynamic rendering to avoid static generation issues
+export const dynamic = 'force-dynamic';
+
 export default function RootLayout({
   children,
 }: Readonly<{
