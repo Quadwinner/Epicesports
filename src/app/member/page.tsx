@@ -78,9 +78,9 @@ export default function MemberDashboard() {
           }
         });
         
-        if (historyResponse.data && historyResponse.data.history) {
-          console.log(`Received ${historyResponse.data.history.length} tournament entries from API`);
-          setTournamentHistory(historyResponse.data.history);
+        if (historyResponse.data && historyResponse.data.registrations) {
+          console.log(`Received ${historyResponse.data.registrations.length} tournament entries from API`);
+          setTournamentHistory(historyResponse.data.registrations);
         } else {
           console.log('No tournament history returned from API');
           setTournamentHistory([]);

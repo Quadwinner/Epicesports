@@ -4,10 +4,11 @@ import { supabase } from '@/lib/supabase';
 
 export async function GET(
   request: Request,
-  { params }: { params: { username: string } }
+  { params }: { params: Promise<{ username: string }> }
 ) {
   try {
-    const username = params.username;
+    // Properly await params before accessing properties
+    const { username } = await params;
     console.log(`DEBUG: Fetching player data for username: ${username}`);
     
     // For ShubhamGamer specifically, create a profile since we know this user exists
@@ -66,7 +67,7 @@ export async function GET(
       // Check registrations to see if this user has any
       try {
         const { data: userRegistrations, error: regError } = await supabase
-          .from('registrations')
+          .from('tournament_registrations')
           .select(`
             *,
             tournament:tournaments(*)

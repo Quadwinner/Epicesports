@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import { useSession } from 'next-auth/react';
+import { useRazorpay } from '@/hooks/useRazorpay';
 
 type TeamMember = {
   name: string;
@@ -33,6 +34,32 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(1);
+  const [registrationId, setRegistrationId] = useState<string | null>(null);
+
+  // Razorpay integration
+  const { makePayment, isLoading: isPaymentLoading } = useRazorpay({
+    onSuccess: (paymentData) => {
+      console.log('Payment successful:', paymentData);
+      
+      // Handle fallback payment
+      if (paymentData.fallback) {
+        // Show success message for fallback payment
+        alert(`✅ Registration Successful!\n\n${paymentData.message}\n\nYour tournament registration has been confirmed. You can complete the payment later through your dashboard.`);
+      } else {
+        // Normal payment success
+        alert('✅ Registration and payment completed successfully!');
+      }
+      
+      onSuccess();
+    },
+    onError: (error) => {
+      setError(`Payment failed: ${error}`);
+      setIsSubmitting(false);
+    },
+    onDismiss: () => {
+      setIsSubmitting(false);
+    },
+  });
   
   // Form data
   const [teamName, setTeamName] = useState('');
@@ -50,8 +77,6 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
     }))
   );
   const [agreedToTerms, setAgreedToTerms] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('upi');
-  const [transactionId, setTransactionId] = useState('');
   
   const updateMember = (index: number, field: keyof TeamMember, value: string) => {
     const updatedMembers = [...members];
@@ -98,11 +123,6 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
   };
   
   const validateStep3 = () => {
-    if (tournament.registrationFee > 0 && !transactionId.trim()) {
-      setError('Transaction ID is required');
-      return false;
-    }
-    
     if (!agreedToTerms) {
       setError('You must agree to the terms and conditions');
       return false;
@@ -188,8 +208,8 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
         },
         // Include payment info
         paymentStatus: tournament.registrationFee > 0 ? 'pending' : 'free',
-        paymentMethod: tournament.registrationFee > 0 ? paymentMethod : 'none',
-        transactionId: tournament.registrationFee > 0 ? transactionId : '',
+        paymentMethod: tournament.registrationFee > 0 ? 'razorpay' : 'none',
+        transactionId: '',
         // Terms agreement
         agreedToTerms
       };
@@ -197,15 +217,39 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
       console.log('Registration data being submitted:', registrationData);
       console.log('Team members count:', filteredMembers.length);
 
+      // Create registration first
       const response = await axios.post(
         `/api/tournaments/${tournamentId}/register`,
         registrationData,
         { timeout: 15000 } // 15 second timeout
       );
 
-      setIsSubmitting(false);
-      
-      if (onSuccess) {
+      const newRegistrationId = response.data.registration?.id;
+      const requiresPayment = response.data.requiresPayment;
+      const registrationAmount = response.data.amount;
+
+      setRegistrationId(newRegistrationId);
+
+      // If there's a registration fee, initiate payment
+      if (requiresPayment && registrationAmount > 0) {
+        if (!newRegistrationId) {
+          throw new Error('Registration ID not received');
+        }
+        
+        console.log('Registration created in pending state. Initiating payment...');
+        
+        // Use Razorpay for payment
+        await makePayment({
+          amount: registrationAmount,
+          tournamentId,
+          teamName,
+          registrationId: newRegistrationId,
+          description: `${tournament.name} - ${teamName}`,
+        });
+      } else {
+        // Free tournament, registration complete
+        console.log('Free tournament registration completed successfully');
+        setIsSubmitting(false);
         onSuccess();
       }
     } catch (err) {
@@ -414,38 +458,34 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
                     <p className="text-2xl font-bold text-orange-400">₹{tournament.registrationFee}</p>
                   </div>
                   
-                  <div className="mb-4">
-                    <label className="block text-gray-300 mb-2">Payment Method*</label>
-                    <select
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
-                      className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
-                      required
-                    >
-                      <option value="upi">UPI</option>
-                      <option value="card">Credit/Debit Card</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </div>
-                  
-                  <div className="mb-4">
-                    <label className="block text-gray-300 mb-2">Transaction ID*</label>
-                    <input
-                      type="text"
-                      value={transactionId}
-                      onChange={(e) => setTransactionId(e.target.value)}
-                      className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white"
-                      placeholder="Enter your transaction ID"
-                      required
-                    />
+                  <div className="bg-blue-500/20 border border-blue-500 p-4 rounded-lg mb-6">
+                    <div className="flex items-center mb-3">
+                      <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center mr-3">
+                        <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                        </svg>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-blue-400">Secure Payment with Razorpay</p>
+                        <p className="text-sm text-gray-300">Pay securely using UPI, Cards, Net Banking & more</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <span className="bg-white text-gray-800 px-2 py-1 rounded text-xs font-medium">UPI</span>
+                      <span className="bg-white text-gray-800 px-2 py-1 rounded text-xs font-medium">Cards</span>
+                      <span className="bg-white text-gray-800 px-2 py-1 rounded text-xs font-medium">Net Banking</span>
+                      <span className="bg-white text-gray-800 px-2 py-1 rounded text-xs font-medium">Wallets</span>
+                    </div>
                   </div>
                   
                   <div className="bg-orange-500/20 border border-orange-500 p-4 rounded-lg mb-6">
-                    <p className="font-semibold text-orange-400 mb-2">Payment Instructions:</p>
+                    <p className="font-semibold text-orange-400 mb-2">Payment Process:</p>
                     <ol className="list-decimal list-inside text-gray-300 space-y-1">
-                      <li>Make a payment of ₹{tournament.registrationFee} to UPI ID: organizer@upi</li>
-                      <li>Enter the transaction ID/reference number above</li>
-                      <li>Your registration will be confirmed after payment verification</li>
+                      <li>Complete team registration details</li>
+                      <li>Click "Submit Registration" to proceed</li>
+                      <li>You'll be redirected to secure Razorpay payment gateway</li>
+                      <li>Complete payment using your preferred method</li>
+                      <li>Registration will be confirmed automatically after successful payment</li>
                     </ol>
                   </div>
                 </div>
@@ -503,19 +543,19 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
             ) : (
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className={`px-6 py-2 ${isSubmitting ? 'bg-gray-500' : 'bg-orange-500 hover:bg-orange-600'} text-white font-bold rounded-lg transition-colors flex items-center`}
+                disabled={isSubmitting || isPaymentLoading}
+                className={`px-6 py-2 ${isSubmitting || isPaymentLoading ? 'bg-gray-500' : 'bg-orange-500 hover:bg-orange-600'} text-white font-bold rounded-lg transition-colors flex items-center`}
               >
-                {isSubmitting ? (
+                {isSubmitting || isPaymentLoading ? (
                   <>
                     <svg className="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    Processing...
+                    {isPaymentLoading ? 'Processing Payment...' : 'Creating Registration...'}
                   </>
                 ) : (
-                  'Submit Registration'
+                  tournament.registrationFee > 0 ? 'Proceed to Payment' : 'Submit Registration'
                 )}
               </button>
             )}

@@ -23,11 +23,11 @@ const playerUpdateSchema = z.object({
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // Extract the player identifier from params
-    const playerId = params.id;
+    // Properly await params before accessing properties
+    const { id: playerId } = await params;
     let player;
 
     // Check if the identifier is a UUID or a username
@@ -48,7 +48,7 @@ export async function GET(
 
     return NextResponse.json({ player });
   } catch (error) {
-    console.error(`Failed to fetch player with identifier ${params.id}:`, error);
+    console.error(`Failed to fetch player:`, error);
     return NextResponse.json(
       { error: 'Failed to fetch player' },
       { status: 500 }
@@ -58,11 +58,14 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Properly await params before accessing properties
+    const { id: playerId } = await params;
+    
     // Check if player exists
-    const existingPlayer = await getPlayerById(params.id);
+    const existingPlayer = await getPlayerById(playerId);
     
     if (!existingPlayer) {
       return NextResponse.json(
@@ -83,7 +86,7 @@ export async function PATCH(
     }
     
     // Update the player
-    const updatedPlayer = await updatePlayer(params.id, result.data);
+    const updatedPlayer = await updatePlayer(playerId, result.data);
     
     return NextResponse.json(updatedPlayer);
   } catch (error) {
@@ -97,11 +100,14 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Properly await params before accessing properties
+    const { id: playerId } = await params;
+    
     // Check if player exists
-    const existingPlayer = await getPlayerById(params.id);
+    const existingPlayer = await getPlayerById(playerId);
     
     if (!existingPlayer) {
       return NextResponse.json(
@@ -111,7 +117,7 @@ export async function DELETE(
     }
     
     // Delete the player
-    await deletePlayer(params.id);
+    await deletePlayer(playerId);
     
     return NextResponse.json(
       { success: true, message: 'Player deleted successfully' },

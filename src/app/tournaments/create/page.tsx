@@ -7,10 +7,39 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import axios from 'axios';
 
+interface FormData {
+  name: string;
+  game: string;
+  startDate: string;
+  endDate: string;
+  registrationDeadline: string;
+  description: string;
+  rules: string;
+  prizePool: string;
+  teamSize: string;
+  maxTeams: string;
+  currentTeams: number;
+  location: string;
+  format: string;
+  registrationFee: string;
+  bannerImage: File | null;
+  isPublic: boolean;
+  status: string;
+  organizer: {
+    name: string;
+    verified: boolean;
+    contact: string;
+  };
+}
+
+interface ValidationErrors {
+  [key: string]: string;
+}
+
 export default function CreateTournamentPage() {
   const router = useRouter();
   const { data: session, status } = useSession();
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<FormData>({
     name: '',
     game: '',
     startDate: '',
@@ -35,7 +64,7 @@ export default function CreateTournamentPage() {
     }
   });
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<ValidationErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
@@ -50,8 +79,8 @@ export default function CreateTournamentPage() {
         ...prev,
         organizer: {
           ...prev.organizer,
-          name: session.user.name || '',
-          contact: session.user.email || ''
+          name: session.user?.name || '',
+          contact: session.user?.email || ''
         }
       }));
     }
@@ -76,13 +105,15 @@ export default function CreateTournamentPage() {
     { value: 'custom', label: 'Custom Format' }
   ];
 
-  const handleChange = (e) => {
-    const { name, value, type, checked, files } = e.target;
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    const target = e.target as HTMLInputElement;
+    const { checked, files } = target;
     
     if (type === 'file') {
       setFormData({
         ...formData,
-        [name]: files[0]
+        [name]: files?.[0] || null
       });
     } else if (type === 'checkbox') {
       setFormData({
@@ -95,7 +126,7 @@ export default function CreateTournamentPage() {
       setFormData({
         ...formData,
         [parent]: {
-          ...formData[parent],
+          ...formData.organizer,
           [child]: value
         }
       });
@@ -110,13 +141,13 @@ export default function CreateTournamentPage() {
     if (errors[name]) {
       setErrors({
         ...errors,
-        [name]: null
+        [name]: ''
       });
     }
   };
 
-  const validateForm = () => {
-    const newErrors = {};
+  const validateForm = (): boolean => {
+    const newErrors: ValidationErrors = {};
     
     if (!formData.name.trim()) newErrors.name = 'Tournament name is required';
     if (!formData.game) newErrors.game = 'Game selection is required';
@@ -163,18 +194,12 @@ export default function CreateTournamentPage() {
         maxTeams: parseInt(formData.maxTeams),
         registrationFee: parseInt(formData.registrationFee) || 0,
         // Set default game image based on game type
-        gameImage: `/images/${formData.game}.jpg`
-      };
-      
-      // Add empty structures for prizes and schedule if not present
-      if (!('prizes' in tournamentData)) {
-        tournamentData.prizes = [
+        gameImage: `/images/${formData.game}.jpg`,
+        // Add empty structures for prizes and schedule if not present
+        prizes: [
           { position: 1, reward: formData.prizePool }
-        ];
-      }
-      
-      if (!('schedule' in tournamentData)) {
-        tournamentData.schedule = [
+        ],
+        schedule: [
           { 
             stage: 'Tournament Start', 
             date: formData.startDate,
@@ -185,8 +210,8 @@ export default function CreateTournamentPage() {
             date: formData.endDate,
             details: 'Tournament finals'
           }
-        ];
-      }
+        ]
+      };
       
       // Make API call to create tournament
       const response = await axios.post('/api/tournaments', tournamentData);
@@ -439,7 +464,7 @@ export default function CreateTournamentPage() {
                 <div className="mb-8">
                   <h2 className="text-2xl font-bold mb-4 border-b border-slate-700 pb-2">Tournament Structure</h2>
                   
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                     <div>
                       <label className="block text-gray-300 mb-2" htmlFor="prizePool">
                         Prize Pool*
@@ -454,6 +479,23 @@ export default function CreateTournamentPage() {
                         placeholder="e.g., ₹50,000"
                       />
                       {errors.prizePool && <p className="text-red-500 mt-1 text-sm error-message">{errors.prizePool}</p>}
+                    </div>
+
+                    <div>
+                      <label className="block text-gray-300 mb-2" htmlFor="registrationFee">
+                        Registration Fee
+                      </label>
+                      <input
+                        type="number"
+                        id="registrationFee"
+                        name="registrationFee"
+                        value={formData.registrationFee}
+                        onChange={handleChange}
+                        min="0"
+                        className="w-full bg-slate-700 border border-slate-600 rounded-md px-4 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                        placeholder="0"
+                      />
+                      <p className="text-gray-400 text-sm mt-1">Enter 0 for free tournament. Amount in ₹ (INR)</p>
                     </div>
 
                     <div>

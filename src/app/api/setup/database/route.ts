@@ -282,4 +282,179 @@ export async function GET(req: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+export async function POST() {
+  try {
+    console.log('Setting up database tables...');
+    
+    if (!supabaseAdmin) {
+      return NextResponse.json({ 
+        error: 'Admin client not available',
+        details: 'Make sure SUPABASE_SERVICE_ROLE_KEY is set in environment variables'
+      }, { status: 500 });
+    }
+    
+    // Create tournaments table
+    const { error: tournamentsError } = await supabaseAdmin.rpc('create_tournaments_table', {
+      sql: `
+        -- Create tournaments table
+        CREATE TABLE IF NOT EXISTS tournaments (
+          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+          name TEXT NOT NULL,
+          game TEXT NOT NULL,
+          game_image TEXT,
+          banner_image TEXT,
+          start_date TEXT NOT NULL,
+          end_date TEXT NOT NULL,
+          registration_deadline TEXT NOT NULL,
+          prize_pool TEXT NOT NULL,
+          team_size INTEGER NOT NULL,
+          max_teams INTEGER NOT NULL,
+          current_teams INTEGER DEFAULT 0,
+          location TEXT,
+          status TEXT DEFAULT 'upcoming' CHECK (status IN ('upcoming', 'ongoing', 'completed')),
+          registration_fee INTEGER DEFAULT 0,
+          format TEXT,
+          description TEXT,
+          rules TEXT,
+          organizer JSONB DEFAULT '{}'::jsonb,
+          prizes JSONB DEFAULT '[]'::jsonb,
+          schedule JSONB DEFAULT '[]'::jsonb,
+          is_public BOOLEAN DEFAULT true,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+          updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+        );
+
+        -- Enable Row Level Security
+        ALTER TABLE tournaments ENABLE ROW LEVEL SECURITY;
+
+        -- Create policies for Row Level Security
+        -- Allow anyone to read tournaments
+        CREATE POLICY IF NOT EXISTS "Allow public read access on tournaments" 
+        ON tournaments FOR SELECT 
+        USING (true);
+
+        -- Allow authenticated users to create tournaments
+        CREATE POLICY IF NOT EXISTS "Allow authenticated users to create tournaments" 
+        ON tournaments FOR INSERT 
+        WITH CHECK (true);
+
+        -- Allow tournament creators to update their tournaments
+        CREATE POLICY IF NOT EXISTS "Allow users to update tournaments" 
+        ON tournaments FOR UPDATE 
+        USING (true)
+        WITH CHECK (true);
+      `
+    });
+
+    if (tournamentsError) {
+      console.error('Error creating tournaments table:', tournamentsError);
+      // Try direct SQL execution instead
+      const { error: directSqlError } = await supabaseAdmin.from('_sql').select(`
+        CREATE TABLE IF NOT EXISTS tournaments (
+          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+          name TEXT NOT NULL,
+          game TEXT NOT NULL,
+          game_image TEXT,
+          banner_image TEXT,
+          start_date TEXT NOT NULL,
+          end_date TEXT NOT NULL,
+          registration_deadline TEXT NOT NULL,
+          prize_pool TEXT NOT NULL,
+          team_size INTEGER NOT NULL,
+          max_teams INTEGER NOT NULL,
+          current_teams INTEGER DEFAULT 0,
+          location TEXT,
+          status TEXT DEFAULT 'upcoming' CHECK (status IN ('upcoming', 'ongoing', 'completed')),
+          registration_fee INTEGER DEFAULT 0,
+          format TEXT,
+          description TEXT,
+          rules TEXT,
+          organizer JSONB DEFAULT '{}'::jsonb,
+          prizes JSONB DEFAULT '[]'::jsonb,
+          schedule JSONB DEFAULT '[]'::jsonb,
+          is_public BOOLEAN DEFAULT true,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+          updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+        );
+      `);
+
+      if (directSqlError) {
+        return NextResponse.json({ 
+          error: 'Failed to create tournaments table',
+          rpcError: tournamentsError.message,
+          sqlError: directSqlError.message,
+          instructions: `Please manually run this SQL in your Supabase SQL Editor:
+
+CREATE TABLE IF NOT EXISTS tournaments (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name TEXT NOT NULL,
+  game TEXT NOT NULL,
+  game_image TEXT,
+  banner_image TEXT,
+  start_date TEXT NOT NULL,
+  end_date TEXT NOT NULL,
+  registration_deadline TEXT NOT NULL,
+  prize_pool TEXT NOT NULL,
+  team_size INTEGER NOT NULL,
+  max_teams INTEGER NOT NULL,
+  current_teams INTEGER DEFAULT 0,
+  location TEXT,
+  status TEXT DEFAULT 'upcoming' CHECK (status IN ('upcoming', 'ongoing', 'completed')),
+  registration_fee INTEGER DEFAULT 0,
+  format TEXT,
+  description TEXT,
+  rules TEXT,
+  organizer JSONB DEFAULT '{}'::jsonb,
+  prizes JSONB DEFAULT '[]'::jsonb,
+  schedule JSONB DEFAULT '[]'::jsonb,
+  is_public BOOLEAN DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+
+-- Enable Row Level Security
+ALTER TABLE tournaments ENABLE ROW LEVEL SECURITY;
+
+-- Create policies
+CREATE POLICY IF NOT EXISTS "Allow public read access on tournaments" 
+ON tournaments FOR SELECT USING (true);
+
+CREATE POLICY IF NOT EXISTS "Allow authenticated users to create tournaments" 
+ON tournaments FOR INSERT WITH CHECK (true);
+
+CREATE POLICY IF NOT EXISTS "Allow users to update tournaments" 
+ON tournaments FOR UPDATE USING (true) WITH CHECK (true);`
+        }, { status: 500 });
+      }
+    }
+
+    // Test table creation by trying to select from it
+    const { data: testSelect, error: testError } = await supabaseAdmin
+      .from('tournaments')
+      .select('id')
+      .limit(1);
+
+    if (testError) {
+      return NextResponse.json({ 
+        error: 'Table creation verification failed',
+        details: testError.message
+      }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Database setup completed successfully',
+      tablesCreated: ['tournaments'],
+      testResult: 'Table accessible'
+    });
+
+  } catch (error) {
+    console.error('Database setup error:', error);
+    return NextResponse.json({ 
+      error: 'Database setup failed', 
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, { status: 500 });
+  }
 } 

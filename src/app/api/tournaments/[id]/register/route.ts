@@ -49,7 +49,7 @@ import crypto from 'crypto';
  */
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Get authenticated user from NextAuth session
@@ -62,8 +62,8 @@ export async function POST(
       );
     }
     
-    // Access params.id asynchronously to fix Next.js warning
-    const tournamentId = await Promise.resolve(params.id);
+    // Properly await params before accessing properties
+    const { id: tournamentId } = await params;
     const body = await req.json();
     
     // Extract registration details
@@ -71,6 +71,31 @@ export async function POST(
     
     // Use authenticated user ID from NextAuth session
     let userId = session.user.id || session.user.email || '';
+    const originalUserId = userId; // Keep original for logging
+    
+    console.log('DEBUG: Tournament registration - Original user ID from session:', originalUserId);
+    console.log('DEBUG: Tournament registration - User email from session:', session.user.email);
+    
+    // Validate if the user ID is in UUID format and convert consistently
+    try {
+      // Dynamically import the uuid package
+      const { validate: isValidUUID, v5: uuidv5 } = await import('uuid');
+      
+      // If the user ID is not a valid UUID (likely from a different auth provider like MongoDB)
+      // We need to generate a valid UUID for Supabase using the SAME method as profile API
+      if (!isValidUUID(userId)) {
+        console.log('DEBUG: Tournament registration - User ID is not in UUID format, generating deterministic UUID...');
+        // Generate a deterministic UUID v5 using the user ID as namespace
+        // Use the SAME fixed namespace as profile API (DNS namespace)
+        const NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
+        userId = uuidv5(userId, NAMESPACE);
+        console.log('DEBUG: Tournament registration - Generated deterministic UUID:', userId);
+      }
+    } catch (uuidError) {
+      console.error('Error validating/generating UUID:', uuidError);
+      // If there's an error with UUID validation, use the original userId
+      console.log('DEBUG: Tournament registration - Using original user ID due to UUID error');
+    }
     
     // Validate required fields
     if (!userId || !teamName || !teamMembers || !captain || !contactInfo) {
@@ -78,15 +103,6 @@ export async function POST(
         { error: 'Missing required fields' },
         { status: 400 }
       );
-    }
-    
-    // Create a UUID from the userId if it's not already in UUID format
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
-      console.log(`Converting userId ${userId} to UUID format for Supabase compatibility`);
-      
-      // Generate a proper UUID v4 for Supabase
-      userId = crypto.randomUUID();
-      console.log(`Generated UUID: ${userId}`);
     }
     
     // Check if tournament exists
@@ -123,17 +139,24 @@ export async function POST(
       );
     }
     
-    // Create registration
+    // Create registration data
     const registrationData = {
       tournamentId,
-      userId,
+      userId, // This should now be the correct deterministic UUID
       teamName,
       teamMembers,
       captain,
       contactInfo,
-      status: 'registered', // Match the default from setup_database.sql
-      paymentStatus: 'pending' // Use 'pending' which matches DB constraint
+      status: 'pending_payment', // Start with pending status for paid tournaments
+      paymentStatus: 'pending'
     };
+    
+    console.log('DEBUG: Tournament registration - Final registration data:', { 
+      tournamentId, 
+      userId, 
+      originalUserId, 
+      teamName 
+    });
     
     // Validate registration data
     const validationError = validateRegistration(registrationData);
@@ -143,11 +166,34 @@ export async function POST(
         { status: 400 }
       );
     }
+
+    // For free tournaments, complete registration immediately
+    if (!tournament.registrationFee || tournament.registrationFee === 0) {
+      registrationData.status = 'registered';
+      registrationData.paymentStatus = 'completed'; // Use 'completed' for free tournaments
+      
+      const registration = await createRegistration(registrationData);
+      
+      console.log('DEBUG: Tournament registration - Free registration created successfully:', registration?.id);
+      
+      return NextResponse.json(
+        { message: 'Registration successful', registration },
+        { status: 201 }
+      );
+    }
+
+    // For paid tournaments, create pending registration
+    const pendingRegistration = await createRegistration(registrationData);
     
-    const registration = await createRegistration(registrationData);
+    console.log('DEBUG: Tournament registration - Pending registration created successfully:', pendingRegistration?.id);
     
     return NextResponse.json(
-      { message: 'Registration successful', registration },
+      { 
+        message: 'Registration pending payment confirmation', 
+        registration: pendingRegistration,
+        requiresPayment: true,
+        amount: tournament.registrationFee
+      },
       { status: 201 }
     );
   } catch (error: any) {
@@ -164,24 +210,16 @@ export async function POST(
         { status: 400 } // Bad request
       );
     } else if (error.code === '23505') {
-      // Unique constraint violation
-      if (error.message.includes('players_username_key')) {
-        return NextResponse.json(
-          { 
-            error: 'A player with this username already exists.',
-            details: error.message 
-          },
-          { status: 409 } // Conflict status code
-        );
-      } else if (error.message.includes('unique_user_tournament') || error.message.includes('tournament_registrations_pkey')) {
-        return NextResponse.json(
-          { 
-            error: 'You have already registered for this tournament.',
-            details: error.message 
-          },
-          { status: 409 } // Conflict status code
-        );
-      }
+      // Unique constraint violation - duplicate registration
+      console.log('Duplicate registration detected:', error.message);
+      return NextResponse.json(
+        { 
+          error: 'You have already registered for this tournament.',
+          details: 'Each player can only register once per tournament.',
+          code: 'DUPLICATE_REGISTRATION'
+        },
+        { status: 409 } // Conflict status code
+      );
     } else if (error.code === '23502' && error.message.includes('null value in column')) {
       // Handle null constraint errors
       return NextResponse.json(
@@ -231,7 +269,7 @@ export async function POST(
  */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Get authenticated user from NextAuth session
@@ -244,8 +282,8 @@ export async function GET(
       );
     }
     
-    // Access params.id asynchronously to fix Next.js warning
-    const tournamentId = await Promise.resolve(params.id);
+    // Properly await params before accessing properties
+    const { id: tournamentId } = await params;
     let userId = session.user.id || session.user.email || '';
     
     // Format userId as UUID if it's a MongoDB ObjectId

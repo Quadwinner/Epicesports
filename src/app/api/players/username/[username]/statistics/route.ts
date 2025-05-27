@@ -3,10 +3,12 @@ import { getPlayerByUsername } from '@/lib/supabase-players';
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { username: string } }
+  { params }: { params: Promise<{ username: string }> }
 ) {
   try {
-    const player = await getPlayerByUsername(params.username);
+    // Properly await params before accessing properties
+    const { username } = await params;
+    const player = await getPlayerByUsername(username);
     
     if (!player) {
       return NextResponse.json(
@@ -20,7 +22,7 @@ export async function GET(
     const game = searchParams.get('game') || 'valorant';
     
     // For now, generate mock statistics since we don't have actual stats in Supabase yet
-    const mockStats = generateMockStats(player.username, game);
+    const mockStats = generateMockStats(username, game);
     
     return NextResponse.json(mockStats);
   } catch (error) {

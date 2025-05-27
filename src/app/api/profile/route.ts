@@ -17,8 +17,13 @@ const mockProfile = {
   country: 'India',
   state: 'Maharashtra',
   city: 'Mumbai',
+  location: 'Mumbai, India',
   avatarUrl: null,
   bannerUrl: null,
+  socialLinks: [
+    { platform: 'discord', url: 'https://discord.gg/sample' },
+    { platform: 'twitch', url: 'https://twitch.tv/sample' }
+  ],
   createdAt: '2023-12-01T00:00:00.000Z',
   updatedAt: '2023-12-01T00:00:00.000Z',
   totalTournaments: 12,
@@ -49,6 +54,13 @@ export async function GET(req: NextRequest) {
     }
     
     const userId = session.user.id;
+    
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID not found in session' },
+        { status: 400 }
+      );
+    }
     
     // Try to get real profile data from database
     try {
@@ -116,6 +128,14 @@ export async function POST(req: NextRequest) {
     }
     
     const userId = session.user.id;
+    
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID not found in session' },
+        { status: 400 }
+      );
+    }
+    
     const profileData = await req.json();
     
     console.log('Creating/updating profile for user:', userId);
@@ -138,8 +158,8 @@ export async function POST(req: NextRequest) {
         formattedUserId = uuidv5(userId, NAMESPACE);
         console.log('Generated UUID:', formattedUserId);
       }
-    } catch (error) {
-      console.error('Error validating/generating UUID:', error);
+    } catch (uuidError) {
+      console.error('Error validating/generating UUID:', uuidError);
       // If there's an error with UUID validation, just use the original userId
       // The createProfile function will handle UUID validation/generation as fallback
     }
@@ -167,7 +187,7 @@ export async function POST(req: NextRequest) {
     }, { 
       status: existingProfile ? 200 : 201 
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error creating/updating profile:', error);
     
     // Log detailed error information for debugging
@@ -235,6 +255,91 @@ export async function POST(req: NextRequest) {
         message: errorMessage,
         details: errorDetails,
         solution: 'Please check server logs for more details. You may need to run the SQL setup script.'
+      },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * PATCH to update existing player profile
+ */
+export async function PATCH(req: NextRequest) {
+  try {
+    // Get the user from the session
+    const session = await getServerSession(authOptions);
+    
+    if (!session || !session.user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      );
+    }
+    
+    const userId = session.user.id;
+    
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID not found in session' },
+        { status: 400 }
+      );
+    }
+    
+    const updateData = await req.json();
+    
+    console.log('Updating profile for user:', userId);
+    console.log('Update data:', JSON.stringify(updateData));
+
+    // Validate if the user ID is in UUID format
+    let formattedUserId = userId;
+    
+    try {
+      // Dynamically import the uuid package
+      const { validate: isValidUUID, v5: uuidv5 } = await import('uuid');
+      
+      // If the user ID is not a valid UUID (likely from a different auth provider like MongoDB)
+      // We need to generate a valid UUID for Supabase
+      if (!isValidUUID(userId)) {
+        console.log('User ID is not in UUID format, generating UUID...');
+        // Generate a deterministic UUID v5 using the user ID as namespace
+        // Use a fixed namespace (DNS namespace)
+        const NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
+        formattedUserId = uuidv5(userId, NAMESPACE);
+        console.log('Generated UUID:', formattedUserId);
+      }
+    } catch (uuidError) {
+      console.error('Error validating/generating UUID:', uuidError);
+    }
+    
+    // Check if the profile exists
+    const existingProfile = await getProfileByUserId(formattedUserId);
+    
+    if (!existingProfile) {
+      return NextResponse.json(
+        { error: 'Profile not found' },
+        { status: 404 }
+      );
+    }
+    
+    // Update the profile
+    const updatedProfile = await updateProfile(formattedUserId, updateData);
+    
+    return NextResponse.json({ 
+      message: 'Profile updated successfully',
+      profile: updatedProfile 
+    });
+  } catch (error: any) {
+    console.error('Error updating profile:', error);
+    
+    // Extract error information
+    const errorMessage = error.message || 'Unknown error';
+    const errorDetails = error.details || error.code || JSON.stringify(error);
+    
+    return NextResponse.json(
+      { 
+        error: 'Failed to update profile', 
+        message: errorMessage,
+        details: errorDetails
       },
       { status: 500 }
     );

@@ -124,8 +124,8 @@ export async function createRegistration(registrationData: any) {
     // Process payment status
     const paymentStatus = registrationData.paymentStatus || 'pending';
     // Make sure payment status matches database constraint
-    // Common values: 'pending', 'paid', 'failed', 'refunded'
-    const validStatuses = ['pending', 'paid', 'failed', 'refunded', 'free'];
+    // Based on the actual constraint: ('pending', 'completed', 'refunded', 'failed')
+    const validStatuses = ['pending', 'completed', 'failed', 'refunded'];
     if (!validStatuses.includes(paymentStatus)) {
       console.log(`Invalid payment status: ${paymentStatus}, defaulting to 'pending'`);
       registrationData.paymentStatus = 'pending'; // Default to 'pending' if invalid value
@@ -139,14 +139,23 @@ export async function createRegistration(registrationData: any) {
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(registrationData.userId)) {
         userUUID = registrationData.userId;
       } else {
-        // Generate a new random UUID v4
-        userUUID = crypto.randomUUID();
-        console.log(`Generated UUID for user ${registrationData.userId}: ${userUUID}`);
+        // Generate deterministic UUID v5 using the SAME method as profile API
+        const { v5: uuidv5 } = await import('uuid');
+        const NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8'; // DNS namespace
+        userUUID = uuidv5(registrationData.userId, NAMESPACE);
+        console.log(`Generated deterministic UUID for user ${registrationData.userId}: ${userUUID}`);
       }
     } catch (uuidError) {
       console.error('Error generating UUID from user ID:', uuidError);
-      // Fallback to a random UUID
-      userUUID = crypto.randomUUID();
+      // Fallback: still use deterministic approach
+      try {
+        const { v5: uuidv5 } = await import('uuid');
+        const NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
+        userUUID = uuidv5(registrationData.userId || 'fallback', NAMESPACE);
+      } catch (fallbackError) {
+        // Last resort: use original userId if all else fails
+        userUUID = registrationData.userId;
+      }
     }
     
     // Use admin client to bypass RLS permissions
@@ -226,6 +235,7 @@ export async function createRegistration(registrationData: any) {
       const minimalData = {
         tournament_id: registrationData.tournamentId,
         player_id: playerId,
+        user_id: userUUID,
         team_name: registrationData.teamName
       };
       
@@ -271,52 +281,45 @@ export async function createRegistration(registrationData: any) {
     
       console.log("Registration successful with minimal data:", data);
       
-      // Update tournament's current_teams count using multiple approaches
-    try {
-        // Approach 1: Use the RPC function
-        const { error: rpcError } = await supabase.rpc('increment_tournament_teams', { 
-          tournament_id: registrationData.tournamentId
-        });
-        
-        if (rpcError) {
-          console.error('Failed to increment tournament team count via RPC:', rpcError);
-          throw rpcError;
-        } else {
-          console.log("Successfully updated tournament team count via RPC function");
-        }
-    } catch (rpcError) {
-        console.error('RPC call failed, attempting direct update:', rpcError);
-        
-        // Approach 2: Directly update the tournaments table
+      // Only increment team count for confirmed registrations (status = 'registered')
+      if (data[0]?.status === 'registered') {
+        // Try to increment tournament team count
         try {
-          // First, get the current count
-          const { data: tournamentData, error: getError } = await supabase
-            .from('tournaments')
-            .select('current_teams')
-            .eq('id', registrationData.tournamentId)
-            .single();
+          const { error: rpcError } = await supabase.rpc(
+            'increment_tournament_teams',
+            { tournament_id: registrationData.tournamentId }
+          );
+
+          if (rpcError) {
+            console.error('Failed to increment tournament team count via RPC:', rpcError);
             
-          if (getError) {
-            console.error('Failed to get tournament data:', getError);
-          } else if (tournamentData) {
-            const currentCount = tournamentData.current_teams || 0;
-            const newCount = currentCount + 1;
+            // Fallback: direct update
+            console.log('RPC call failed, attempting direct update:', rpcError);
             
-            // Update the count
-            const { error: updateError } = await supabase
+            const { data: tournament, error: fetchError } = await supabase
               .from('tournaments')
-              .update({ current_teams: newCount })
-              .eq('id', registrationData.tournamentId);
-              
-            if (updateError) {
-              console.error('Failed to update tournament team count directly:', updateError);
-            } else {
-              console.log(`Successfully updated tournament team count directly from ${currentCount} to ${newCount}`);
+              .select('current_teams')
+              .eq('id', registrationData.tournamentId)
+              .single();
+
+            if (!fetchError && tournament) {
+              const { error: updateError } = await supabase
+                .from('tournaments')
+                .update({ current_teams: tournament.current_teams + 1 })
+                .eq('id', registrationData.tournamentId);
+
+              if (updateError) {
+                console.error('Failed to update tournament team count directly:', updateError);
+              } else {
+                console.log(`Successfully updated tournament team count directly from ${tournament.current_teams} to ${tournament.current_teams + 1}`);
+              }
             }
           }
-        } catch (directUpdateError) {
-          console.error('Failed both methods to update team count:', directUpdateError);
+        } catch (error) {
+          console.error('Error incrementing tournament team count:', error);
         }
+      } else {
+        console.log('Registration is pending payment confirmation - team count not incremented');
       }
       
       // Also save to MongoDB to ensure data is available in both systems

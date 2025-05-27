@@ -38,10 +38,10 @@ const fallbackTournament = {
 };
 
 // GET a single tournament by ID
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    // Access params.id asynchronously to fix Next.js warning
-    const id = await Promise.resolve(params.id);
+    // Properly await params before accessing properties
+    const { id } = await params;
     
     // Check if id is valid (Supabase uses UUIDs)
     if (!id || id.length < 5) {
@@ -116,10 +116,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 }
 
 // PUT to update a tournament
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    // Access params.id asynchronously to fix Next.js warning
-    const id = await Promise.resolve(params.id);
+    // Properly await params before accessing properties
+    const { id } = await params;
     
     const body = await req.json();
     
@@ -161,10 +161,10 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 }
 
 // DELETE a tournament
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    // Access params.id asynchronously to fix Next.js warning
-    const id = await Promise.resolve(params.id);
+    // Properly await params before accessing properties
+    const { id } = await params;
     
     // Check if id is valid
     if (!id || id.length < 5) {
