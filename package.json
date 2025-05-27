@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "next dev ",
     "build": "NODE_ENV=production next build",
     "build:safe": "next build --no-lint",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "security-check": "node scripts/secure-for-production.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.7",

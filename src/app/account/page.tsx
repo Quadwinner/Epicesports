@@ -193,7 +193,7 @@ export default function AccountSettings() {
       <div className="fixed inset-0 z-0">
         <div className="absolute inset-0 bg-gradient-to-br from-dark-900 via-dark-950 to-black"></div>
       </div>
-
+      
       {/* Content */}
       <div className="relative z-10 pt-20">
         {/* Header */}

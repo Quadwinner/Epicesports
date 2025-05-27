@@ -805,6 +805,12 @@ export async function getUserProfileById(userId: string) {
       .single();
     
     if (error) {
+      // PGRST116 means no rows returned - this is expected when user has no profile yet
+      if (error.code === 'PGRST116') {
+        console.log(`No user profile found for user ${userId} - this is normal for new users`);
+        return null;
+      }
+      
       console.error('Error fetching user profile from Supabase:', error);
       
       // For development: If the user_profiles table doesn't exist, try the players table
@@ -835,6 +841,12 @@ export async function getMemberStats(userId: string) {
       .single();
     
     if (error) {
+      // PGRST116 means no rows returned - this is expected when user has no stats yet
+      if (error.code === 'PGRST116') {
+        console.log(`No member stats found for user ${userId} - this is normal for new users`);
+        return null;
+      }
+      
       console.error('Error fetching member stats from Supabase:', error);
       
       // For development: If the member_stats table doesn't exist, return empty stats
@@ -939,7 +951,7 @@ export async function createOrUpdateUserProfile(userId: string, profileData: any
     });
     
     // First check if the profile exists
-    const { data: existingProfile } = await supabase
+    const { data: existingProfile, error: checkError } = await supabase
       .from(userProfilesTable)
       .select('id')
       .eq('user_id', userId)
@@ -947,7 +959,13 @@ export async function createOrUpdateUserProfile(userId: string, profileData: any
     
     let result;
     
-    if (existingProfile) {
+    // If profile exists (no error or PGRST116 error means no profile)
+    if (!checkError || checkError.code !== 'PGRST116') {
+      if (checkError) {
+        // Some other error occurred
+        throw checkError;
+      }
+      
       // Update existing profile
       const { data, error } = await supabase
         .from(userProfilesTable)
@@ -961,7 +979,7 @@ export async function createOrUpdateUserProfile(userId: string, profileData: any
       if (error) throw error;
       result = data;
     } else {
-      // Create new profile
+      // Create new profile (PGRST116 means no existing profile)
       const { data, error } = await supabase
         .from(userProfilesTable)
         .insert([{
