@@ -130,31 +130,13 @@ export async function POST(
       );
     }
     
-    // Check if user has already registered with an active registration
+    // Check if user has already registered
     const existingRegistrations = await getRegistrations(tournamentId, userId);
-    const activeRegistrations = existingRegistrations.filter(reg => 
-      reg.status === 'registered' || 
-      (reg.status === 'pending_payment' && reg.paymentStatus === 'pending')
-    );
-    
-    if (activeRegistrations.length > 0) {
-      const activeReg = activeRegistrations[0];
-      if (activeReg.status === 'registered') {
-        return NextResponse.json(
-          { error: 'You are already registered for this tournament' },
-          { status: 409 }
-        );
-      } else if (activeReg.status === 'pending_payment') {
-        return NextResponse.json(
-          { 
-            error: 'You have a pending registration for this tournament. Please complete payment or wait for it to expire.',
-            registrationId: activeReg.id,
-            requiresPayment: true,
-            amount: tournament.registrationFee
-          },
-          { status: 409 }
-        );
-      }
+    if (existingRegistrations.length > 0) {
+      return NextResponse.json(
+        { error: 'You have already registered for this tournament' },
+        { status: 409 }
+      );
     }
     
     // Create registration data
@@ -210,7 +192,7 @@ export async function POST(
         message: 'Registration pending payment confirmation', 
         registration: pendingRegistration,
         requiresPayment: true,
-        amount: tournament.registrationFee * 100 // Convert rupees to paise for Razorpay
+        amount: tournament.registrationFee
       },
       { status: 201 }
     );

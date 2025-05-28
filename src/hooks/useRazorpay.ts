@@ -57,10 +57,7 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         setIsScriptLoaded(true);
         resolve(true);
       };
-      script.onerror = () => {
-        console.error('Failed to load Razorpay script');
-        resolve(false);
-      };
+      script.onerror = () => resolve(false);
       document.body.appendChild(script);
     });
   }, []);
@@ -73,34 +70,11 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
     currency?: string;
   }) => {
     try {
-      console.log('Creating payment order with data:', {
-        amount: orderData.amount,
-        tournamentId: orderData.tournamentId.substring(0, 8) + '...',
-      });
-      
       const response = await axios.post('/api/payment/create-order', orderData);
-      console.log('Order creation response:', response.data);
       return response.data;
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error creating order:', error);
-      
-      // Add more specific error information
-      let errorMessage = 'Failed to create payment order';
-      if (error.response) {
-        // Server responded with a non-2xx status
-        errorMessage = error.response.data?.error || 
-                      error.response.data?.details || 
-                      `Server error: ${error.response.status}`;
-        console.error('Server error details:', error.response.data);
-      } else if (error.request) {
-        // Request was made but no response received
-        errorMessage = 'No response from payment server. Please check your internet connection.';
-      } else {
-        // Request setup error
-        errorMessage = error.message || errorMessage;
-      }
-      
-      throw new Error(errorMessage);
+      throw error;
     }
   }, []);
 
@@ -112,47 +86,11 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
     registrationId: string;
   }) => {
     try {
-      console.log('Verifying payment with data:', {
-        orderId: paymentData.razorpay_order_id,
-        paymentId: paymentData.razorpay_payment_id,
-        registrationId: paymentData.registrationId,
-      });
-      
       const response = await axios.post('/api/payment/verify', paymentData);
-      console.log('Payment verification response:', response.data);
-      return response.data;
-    } catch (error: any) {
-      console.error('Error verifying payment:', error);
-      
-      // Add more specific error information
-      let errorMessage = 'Failed to verify payment';
-      if (error.response) {
-        errorMessage = error.response.data?.error || 
-                      error.response.data?.details || 
-                      `Server error: ${error.response.status}`;
-        console.error('Server error details:', error.response.data);
-      } else if (error.request) {
-        errorMessage = 'No response from payment server. Please check your internet connection.';
-      } else {
-        errorMessage = error.message || errorMessage;
-      }
-      
-      throw new Error(errorMessage);
-    }
-  }, []);
-
-  // Cancel registration if payment fails
-  const cancelRegistration = useCallback(async (registrationId: string) => {
-    try {
-      console.log('Cancelling registration due to payment failure:', registrationId);
-      const response = await axios.post(`/api/tournaments/registration/${registrationId}/cancel`, {
-        reason: 'payment_failed'
-      });
-      console.log('Registration cancelled:', response.data);
       return response.data;
     } catch (error) {
-      console.error('Failed to cancel registration:', error);
-      // Don't throw here, we don't want to fail the entire flow if cancellation fails
+      console.error('Error verifying payment:', error);
+      throw error;
     }
   }, []);
 
@@ -174,15 +112,12 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
 
     try {
       // Load Razorpay script
-      console.log('Loading Razorpay script...');
       const scriptLoaded = await loadRazorpayScript();
       if (!scriptLoaded) {
         throw new Error('Failed to load Razorpay script');
       }
-      console.log('Razorpay script loaded successfully');
 
-      // Create order - always attempt real Razorpay order
-      console.log('Creating payment order...');
+      // Create order
       const orderResponse = await createOrder({
         amount: paymentParams.amount,
         tournamentId: paymentParams.tournamentId,
@@ -194,7 +129,23 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         throw new Error(orderResponse.error || 'Failed to create order');
       }
 
-      console.log('Razorpay order created:', orderResponse.order.id);
+      // Handle fallback payment (when Razorpay API is down)
+      if (orderResponse.fallback) {
+        console.log('Using fallback payment mode:', orderResponse.message);
+        
+        // Show success message for fallback payment
+        const fallbackResult = {
+          success: true,
+          fallback: true,
+          message: orderResponse.message,
+          orderId: orderResponse.order.id,
+          registrationId: paymentParams.registrationId,
+          paymentStatus: 'pending_manual_verification'
+        };
+        
+        onSuccess?.(fallbackResult);
+        return;
+      }
 
       // Configure Razorpay options
       const options: RazorpayOptions = {
@@ -207,8 +158,6 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         order_id: orderResponse.order.id,
         handler: async (response: any) => {
           try {
-            console.log('Payment successful, verifying...', response);
-            
             // Verify payment
             const verificationResult = await verifyPayment({
               razorpay_order_id: response.razorpay_order_id,
@@ -218,21 +167,13 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
             });
 
             if (verificationResult.success) {
-              console.log('Payment verification successful');
               onSuccess?.(verificationResult);
             } else {
-              console.error('Payment verification failed:', verificationResult.error);
-              // Try to cancel the registration if verification fails
-              await cancelRegistration(paymentParams.registrationId);
               onError?.(verificationResult.error || 'Payment verification failed');
             }
           } catch (verifyError) {
             console.error('Payment verification error:', verifyError);
-            // Try to cancel the registration if verification throws an error
-            await cancelRegistration(paymentParams.registrationId);
             onError?.('Payment verification failed');
-          } finally {
-            setIsLoading(false);
           }
         },
         prefill: {
@@ -250,25 +191,11 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         },
         modal: {
           ondismiss: () => {
-            console.log('Payment modal dismissed');
-            
-            // Try to cancel the registration if user dismisses the payment
-            cancelRegistration(paymentParams.registrationId).catch(err => {
-              console.error('Error cancelling registration on dismiss:', err);
-            });
-            
             onDismiss?.();
             setIsLoading(false);
           },
         },
       };
-
-      console.log('Opening Razorpay checkout with options:', {
-        key: options.key,
-        amount: options.amount,
-        currency: options.currency,
-        order_id: options.order_id
-      });
 
       // Create and open Razorpay checkout
       const razorpay = new window.Razorpay(options);
@@ -276,18 +203,11 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
 
     } catch (error) {
       console.error('Payment error:', error);
-      
-      // Try to cancel the registration if payment setup fails
-      if (paymentParams.registrationId) {
-        await cancelRegistration(paymentParams.registrationId).catch(err => {
-          console.error('Error cancelling registration after payment error:', err);
-        });
-      }
-      
       onError?.(error instanceof Error ? error.message : 'Payment failed');
+    } finally {
       setIsLoading(false);
     }
-  }, [session, loadRazorpayScript, createOrder, verifyPayment, cancelRegistration, onSuccess, onError, onDismiss]);
+  }, [session, loadRazorpayScript, createOrder, verifyPayment, onSuccess, onError, onDismiss]);
 
   return {
     makePayment,

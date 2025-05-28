@@ -36,34 +36,29 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(1);
   const [registrationId, setRegistrationId] = useState<string | null>(null);
-  const [paymentStatus, setPaymentStatus] = useState<'pending' | 'processing' | 'success' | 'failed' | null>(null);
-  const [paymentError, setPaymentError] = useState<string | null>(null);
 
-  // Razorpay integration with improved error handling
+  // Razorpay integration
   const { makePayment, isLoading: isPaymentLoading } = useRazorpay({
     onSuccess: (paymentData) => {
       console.log('Payment successful:', paymentData);
-      setPaymentStatus('success');
-      setIsSubmitting(false);
       
-      // Show success message
-      alert('✅ Registration and payment completed successfully!');
+      // Handle fallback payment
+      if (paymentData.fallback) {
+        // Show success message for fallback payment
+        alert(`✅ Registration Successful!\n\n${paymentData.message}\n\nYour tournament registration has been confirmed. You can complete the payment later through your dashboard.`);
+      } else {
+        // Normal payment success
+        alert('✅ Registration and payment completed successfully!');
+      }
+      
       onSuccess();
     },
     onError: (error) => {
-      console.error('Payment failed:', error);
-      setPaymentStatus('failed');
-      setPaymentError(error);
+      setError(`Payment failed: ${error}`);
       setIsSubmitting(false);
-      
-      // Show error message
-      alert(`❌ Payment failed: ${error}\n\nYour registration has been cancelled. Please try again.`);
     },
     onDismiss: () => {
-      console.log('Payment dismissed by user');
-      setPaymentStatus('failed');
       setIsSubmitting(false);
-      // The registration will be automatically cancelled via the hook's cancelRegistration function
     },
   });
   
@@ -178,9 +173,7 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
     }
     
     setIsSubmitting(true);
-    setError(null);
-    setPaymentStatus('pending');
-    setPaymentError(null);
+    setError('');
 
     // Check if user is authenticated with NextAuth
     if (!session || !session.user) {
@@ -225,119 +218,74 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
       console.log('Registration data being submitted:', registrationData);
       console.log('Team members count:', filteredMembers.length);
 
-      // Create registration first with increased timeout
-      try {
-        const response = await axios.post(
-          `/api/tournaments/${tournamentId}/register`,
-          registrationData,
-          { timeout: 20000 } // 20 second timeout
-        );
+      // Create registration first
+      const response = await axios.post(
+        `/api/tournaments/${tournamentId}/register`,
+        registrationData,
+        { timeout: 15000 } // 15 second timeout
+      );
 
-        const newRegistrationId = response.data.registration?.id;
-        const requiresPayment = response.data.requiresPayment;
-        const registrationAmount = response.data.amount;
+      const newRegistrationId = response.data.registration?.id;
+      const requiresPayment = response.data.requiresPayment;
+      const registrationAmount = response.data.amount;
 
-        setRegistrationId(newRegistrationId);
+      setRegistrationId(newRegistrationId);
 
-        // If there's a registration fee, initiate payment
-        if (requiresPayment && registrationAmount > 0) {
-          if (!newRegistrationId) {
-            throw new Error('Registration ID not received');
-          }
-          
-          console.log('Registration created in pending state. Initiating payment...');
-          setPaymentStatus('processing');
-          
-          // Use Razorpay for payment with better error handling
-          try {
-            await makePayment({
-              amount: registrationAmount,
-              tournamentId,
-              teamName,
-              registrationId: newRegistrationId,
-              description: `${tournament.name} - ${teamName}`,
-            });
-          } catch (paymentError: any) {
-            console.error('Payment initialization error:', paymentError);
-            setPaymentStatus('failed');
-            setPaymentError(paymentError.message || 'Failed to initialize payment');
-            setIsSubmitting(false);
-            // The payment hook will handle cancellation of the registration
-          }
-        } else {
-          // Free tournament, registration complete
-          console.log('Free tournament registration completed successfully');
-          setPaymentStatus('success');
-          setIsSubmitting(false);
-          onSuccess();
-        }
-      } catch (registrationError: any) {
-        console.error('Registration error:', registrationError);
-        
-        // Provide more detailed error information
-        let errorMessage = 'Failed to register for tournament';
-        
-        if (registrationError.response) {
-          // Server responded with error
-          const responseData = registrationError.response.data;
-          
-          if (responseData.error === 'You are already registered for this tournament') {
-            errorMessage = 'You are already registered for this tournament';
-          } else if (responseData.error === 'Tournament is full') {
-            errorMessage = 'This tournament is already full';
-          } else if (responseData.error) {
-            errorMessage = responseData.error;
-          }
-        } else if (registrationError.message) {
-          errorMessage = registrationError.message;
+      // If there's a registration fee, initiate payment
+      if (requiresPayment && registrationAmount > 0) {
+        if (!newRegistrationId) {
+          throw new Error('Registration ID not received');
         }
         
-        setError(errorMessage);
-        setPaymentStatus('failed');
+        console.log('Registration created in pending state. Initiating payment...');
+        
+        // Use Razorpay for payment
+        await makePayment({
+          amount: registrationAmount,
+          tournamentId,
+          teamName,
+          registrationId: newRegistrationId,
+          description: `${tournament.name} - ${teamName}`,
+        });
+      } else {
+        // Free tournament, registration complete
+        console.log('Free tournament registration completed successfully');
         setIsSubmitting(false);
+        onSuccess();
       }
-    } catch (error: any) {
-      console.error('Form submission error:', error);
-      setError(error.message || 'An unexpected error occurred');
-      setPaymentStatus('failed');
+    } catch (err) {
+      console.error('Registration error:', err);
+      
+      // Detailed error handling
+      let errorMessage = 'Failed to register for the tournament. Please try again.';
+      
+      if (axios.isAxiosError(err)) {
+        if (err.response) {
+          // The request was made and the server responded with a status code
+          // that falls out of the range of 2xx
+          console.error('Error response data:', err.response.data);
+          console.error('Error response status:', err.response.status);
+          
+          errorMessage = err.response.data?.error || 
+                         `Server error (${err.response.status}): ${err.response.statusText}`;
+        } else if (err.request) {
+          // The request was made but no response was received
+          console.error('No response received:', err.request);
+          errorMessage = 'No response from server. Please check your connection and try again.';
+        } else {
+          // Something happened in setting up the request
+          console.error('Error setting up request:', err.message);
+          errorMessage = `Request error: ${err.message}`;
+        }
+      } else if (err instanceof Error) {
+        errorMessage = err.message;
+      }
+      
+      setError(errorMessage);
       setIsSubmitting(false);
     }
   };
   
-  // Add a payment status indicator in the UI
-  const renderPaymentStatus = () => {
-    if (!paymentStatus) return null;
-    
-    switch (paymentStatus) {
-      case 'pending':
-        return (
-          <div className="text-yellow-500 font-medium">
-            Preparing payment...
-          </div>
-        );
-      case 'processing':
-        return (
-          <div className="text-blue-500 font-medium">
-            Processing payment. Please do not close this window.
-          </div>
-        );
-      case 'success':
-        return (
-          <div className="text-green-500 font-medium">
-            Payment successful! Your registration is complete.
-          </div>
-        );
-      case 'failed':
-        return (
-          <div className="text-red-500 font-medium">
-            Payment failed: {paymentError || 'Unknown error'}. Please try again.
-          </div>
-        );
-      default:
-        return null;
-    }
-  };
-
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <motion.div 
@@ -637,79 +585,6 @@ export default function TournamentRegistrationForm({ tournament, onClose, onSucc
                   </div>
                 )}
                 
-                {/* Add payment status indicator - insert this before Terms and Conditions */}
-                {/* Payment Status Indicator */}
-                {(isSubmitting || paymentStatus) && (
-                  <div className="mt-6 mb-3">
-                    {isSubmitting && paymentStatus === 'pending' && (
-                      <div className="glass-effect p-4 rounded-xl border border-yellow-500/30 bg-yellow-500/10">
-                        <div className="flex items-center">
-                          <svg className="animate-spin h-5 w-5 mr-3 text-yellow-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                          </svg>
-                          <p className="text-yellow-500 font-medium">Preparing registration...</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {paymentStatus === 'processing' && (
-                      <div className="glass-effect p-4 rounded-xl border border-neon-blue/30 bg-neon-blue/10">
-                        <div className="flex items-center">
-                          <svg className="animate-spin h-5 w-5 mr-3 text-neon-blue" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                          </svg>
-                          <p className="text-neon-blue font-medium">Processing payment. Please wait...</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {paymentStatus === 'success' && !isSubmitting && (
-                      <div className="glass-effect p-4 rounded-xl border border-neon-green/30 bg-neon-green/10">
-                        <div className="flex items-center">
-                          <div className="w-5 h-5 mr-3 text-neon-green flex items-center justify-center">
-                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                            </svg>
-                          </div>
-                          <p className="text-neon-green font-medium">Payment successful! Your registration is complete.</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {paymentStatus === 'failed' && !isSubmitting && (
-                      <div className="glass-effect p-4 rounded-xl border border-neon-red/30 bg-neon-red/10">
-                        <div className="flex items-start">
-                          <div className="w-5 h-5 mr-3 text-neon-red flex items-center justify-center mt-0.5">
-                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                            </svg>
-                          </div>
-                          <div>
-                            <p className="text-neon-red font-medium">Payment failed</p>
-                            <p className="text-gray-300 text-sm mt-1">{paymentError || 'An error occurred during payment processing. Please try again.'}</p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Error display */}
-                {error && (
-                  <div className="mt-6 mb-3 glass-effect p-4 rounded-xl border border-neon-red/30 bg-neon-red/10">
-                    <div className="flex items-start">
-                      <div className="w-5 h-5 mr-3 text-neon-red flex items-center justify-center mt-0.5">
-                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                        </svg>
-                      </div>
-                      <p className="text-neon-red">{error}</p>
-                    </div>
-                  </div>
-                )}
-
                 {/* Terms and Conditions */}
                 <div className="mt-8">
                   <label className="flex items-start cursor-pointer group">
