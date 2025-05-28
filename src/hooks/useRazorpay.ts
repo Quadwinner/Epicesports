@@ -117,7 +117,7 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         throw new Error('Failed to load Razorpay script');
       }
 
-      // Create order
+      // Create order - always attempt real Razorpay order
       const orderResponse = await createOrder({
         amount: paymentParams.amount,
         tournamentId: paymentParams.tournamentId,
@@ -129,23 +129,7 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         throw new Error(orderResponse.error || 'Failed to create order');
       }
 
-      // Handle fallback payment (when Razorpay API is down)
-      if (orderResponse.fallback) {
-        console.log('Using fallback payment mode:', orderResponse.message);
-        
-        // Show success message for fallback payment
-        const fallbackResult = {
-          success: true,
-          fallback: true,
-          message: orderResponse.message,
-          orderId: orderResponse.order.id,
-          registrationId: paymentParams.registrationId,
-          paymentStatus: 'pending_manual_verification'
-        };
-        
-        onSuccess?.(fallbackResult);
-        return;
-      }
+      console.log('Razorpay order created:', orderResponse.order);
 
       // Configure Razorpay options
       const options: RazorpayOptions = {
@@ -158,6 +142,8 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         order_id: orderResponse.order.id,
         handler: async (response: any) => {
           try {
+            console.log('Payment successful, verifying...', response);
+            
             // Verify payment
             const verificationResult = await verifyPayment({
               razorpay_order_id: response.razorpay_order_id,
@@ -167,8 +153,10 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
             });
 
             if (verificationResult.success) {
+              console.log('Payment verification successful');
               onSuccess?.(verificationResult);
             } else {
+              console.error('Payment verification failed:', verificationResult.error);
               onError?.(verificationResult.error || 'Payment verification failed');
             }
           } catch (verifyError) {
@@ -191,11 +179,19 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         },
         modal: {
           ondismiss: () => {
+            console.log('Payment modal dismissed');
             onDismiss?.();
             setIsLoading(false);
           },
         },
       };
+
+      console.log('Opening Razorpay checkout with options:', {
+        key: options.key,
+        amount: options.amount,
+        currency: options.currency,
+        order_id: options.order_id
+      });
 
       // Create and open Razorpay checkout
       const razorpay = new window.Razorpay(options);

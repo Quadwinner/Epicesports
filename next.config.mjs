@@ -10,17 +10,10 @@ const nextConfig = {
     // your project has TypeScript errors.
     ignoreBuildErrors: true,
   },
-  // Force dynamic rendering for all pages
-  experimental: {
-    appDir: true,
-    serverComponentsExternalPackages: [],
-    // Disable static optimization completely
-    isrMemoryCacheSize: 0,
-  },
-  // Disable all static generation
-  generateStaticParams: false,
   // Force server-side rendering
   output: 'standalone',
+  // External packages that should not be bundled by webpack in server components
+  serverExternalPackages: [],
   // Custom webpack config to handle problematic imports
   webpack: (config, { isServer, dev }) => {
     // Disable static optimization in webpack

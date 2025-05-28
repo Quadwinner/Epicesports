@@ -210,7 +210,7 @@ export async function POST(
         message: 'Registration pending payment confirmation', 
         registration: pendingRegistration,
         requiresPayment: true,
-        amount: tournament.registrationFee
+        amount: tournament.registrationFee * 100 // Convert rupees to paise for Razorpay
       },
       { status: 201 }
     );

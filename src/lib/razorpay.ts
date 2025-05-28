@@ -22,32 +22,30 @@ export interface CreateOrderParams {
 
 export async function createRazorpayOrder(params: CreateOrderParams) {
   try {
-    // If Razorpay is not configured, return a mock order for development
+    // Always require real Razorpay credentials - no mock payments
     if (!hasRazorpayCredentials || !razorpay) {
-      console.warn('Razorpay credentials not found. Using mock payment for development.');
-      const mockOrder = {
-        id: `order_mock_${Date.now()}`,
-        amount: params.amount * 100,
-        currency: params.currency || 'INR',
-        receipt: params.receipt || `receipt_${Date.now()}`,
-        status: 'created',
-        created_at: Math.floor(Date.now() / 1000),
-        notes: params.notes || {},
-      };
+      console.error('Razorpay credentials not found. Real payment gateway required.');
       
       return {
-        success: true,
-        order: mockOrder,
-        isMock: true,
+        success: false,
+        error: 'Razorpay credentials not configured. Please check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET environment variables.',
       };
     }
 
+    console.log('Creating real Razorpay order with credentials:', {
+      keyId: process.env.RAZORPAY_KEY_ID?.substring(0, 10) + '...',
+      amount: params.amount,
+      currency: params.currency
+    });
+
     const order = await razorpay.orders.create({
-      amount: params.amount * 100, // Convert to paise
+      amount: params.amount, // Keep amount as is (should already be in paise)
       currency: params.currency || 'INR',
       receipt: params.receipt || `receipt_${Date.now()}`,
       notes: params.notes || {},
     });
+    
+    console.log('Razorpay order created successfully:', order.id);
     
     return {
       success: true,
@@ -61,11 +59,15 @@ export async function createRazorpayOrder(params: CreateOrderParams) {
     let errorMessage = 'Unknown error';
     if (error instanceof Error) {
       errorMessage = error.message;
+      console.error('Detailed error:', errorMessage);
+      
       // Check for common Razorpay errors
-      if (errorMessage.includes('Invalid key')) {
-        errorMessage = 'Invalid Razorpay API credentials. Please check your RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.';
-      } else if (errorMessage.includes('Network')) {
+      if (errorMessage.includes('Invalid key') || errorMessage.includes('authentication')) {
+        errorMessage = 'Invalid Razorpay API credentials. Please verify your RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.';
+      } else if (errorMessage.includes('Network') || errorMessage.includes('ECONNREFUSED')) {
         errorMessage = 'Network error connecting to Razorpay. Please check your internet connection.';
+      } else if (errorMessage.includes('Bad Request')) {
+        errorMessage = 'Invalid request parameters sent to Razorpay. Please check the payment amount and details.';
       }
     }
     

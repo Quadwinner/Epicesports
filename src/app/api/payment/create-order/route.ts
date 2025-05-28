@@ -57,8 +57,9 @@ export async function POST(req: NextRequest) {
     const receipt = `trn_${shortTournamentId}_${timestamp}`;
 
     console.log('Creating Razorpay order with receipt:', receipt, 'length:', receipt.length);
+    console.log('Amount (should be in paise):', amount);
 
-    // Create Razorpay order
+    // Create real Razorpay order - no fallbacks or mock payments
     const orderResult = await createRazorpayOrder({
       amount,
       currency,
@@ -74,45 +75,24 @@ export async function POST(req: NextRequest) {
     if (!orderResult.success || !orderResult.order) {
       console.error('Error creating Razorpay order:', orderResult.error);
       
-      // If Razorpay fails with a 502 error (API down), provide a fallback
-      if (orderResult.error?.includes('502') || orderResult.error?.includes('Unknown error')) {
-        console.log('Razorpay API appears to be down. Creating fallback payment order...');
-        
-        // Create a fallback order that allows the tournament registration to proceed
-        const fallbackOrder = {
-          id: `fallback_${receipt}`,
-          amount: amount,
-          currency: currency,
-          receipt: receipt,
-          status: 'created',
-          key_id: process.env.RAZORPAY_KEY_ID,
-          created_at: Math.floor(Date.now() / 1000),
-          notes: {
-            tournamentId,
-            teamName,
-            userId: session.user.id || session.user.email || '',
-            type: 'tournament_registration',
-            fallback: 'true',
-            reason: 'razorpay_api_unavailable'
-          }
-        };
-
-        return NextResponse.json({
-          success: true,
-          order: fallbackOrder,
-          razorpay_key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-          fallback: true,
-          message: 'Payment gateway temporarily unavailable. Your registration is confirmed and you can pay later.',
-        });
-      }
-      
-      // Provide specific error message for other Razorpay configuration issues
-      if (orderResult.error?.includes('credentials')) {
+      // Return specific error messages for different failure types
+      if (orderResult.error?.includes('credentials') || orderResult.error?.includes('authentication')) {
         return NextResponse.json(
           { 
             error: 'Payment system configuration error', 
-            details: 'Razorpay is not properly configured. Please contact the administrator.',
-            suggestion: 'Please try registering again later or contact support.'
+            details: 'Invalid Razorpay credentials. Please verify the API keys.',
+            technicalDetails: orderResult.error
+          },
+          { status: 500 }
+        );
+      }
+
+      if (orderResult.error?.includes('Network') || orderResult.error?.includes('ECONNREFUSED')) {
+        return NextResponse.json(
+          { 
+            error: 'Payment gateway connection error', 
+            details: 'Unable to connect to Razorpay. Please check your internet connection and try again.',
+            technicalDetails: orderResult.error
           },
           { status: 500 }
         );
@@ -121,8 +101,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { 
           error: 'Failed to create payment order', 
-          details: orderResult.error,
-          suggestion: 'Please try again in a few moments.'
+          details: orderResult.error || 'Unknown error occurred while creating payment order',
+          suggestion: 'Please try again in a few moments or contact support if the issue persists.'
         },
         { status: 500 }
       );
@@ -130,12 +110,7 @@ export async function POST(req: NextRequest) {
 
     console.log('Payment order created successfully:', orderResult.order.id);
 
-    // Check if this is a mock order (for development)
-    if (orderResult.isMock) {
-      console.log('Using mock payment order for development');
-    }
-
-    // Return order details (excluding sensitive information)
+    // Return order details
     return NextResponse.json({
       success: true,
       order: {
@@ -144,14 +119,14 @@ export async function POST(req: NextRequest) {
         currency: orderResult.order.currency,
         receipt: orderResult.order.receipt,
       },
-      key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
-      isMock: orderResult.isMock || false,
+      key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+      isMock: false, // Always false since we're using real payments
     });
 
   } catch (error) {
     console.error('Error in create-order API:', error);
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: 'Internal server error', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }
     );
   }
