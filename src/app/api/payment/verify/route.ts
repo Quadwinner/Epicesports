@@ -14,16 +14,20 @@ const verifyPaymentSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    console.log('=== Payment Verification Request ===');
     const session = await getServerSession();
     
     if (!session || !session.user) {
+      console.log('Authentication failed: No session or user found');
       return NextResponse.json(
         { error: 'Authentication required' },
         { status: 401 }
       );
     }
 
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, registrationId } = await req.json();
+    // Parse and validate request body
+    const body = await req.json();
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, registrationId } = body;
 
     console.log('Payment verification request:', {
       orderId: razorpay_order_id,
@@ -31,9 +35,51 @@ export async function POST(req: NextRequest) {
       registrationId
     });
 
+    // Check if registration exists
+    const { data: registration, error: fetchError } = await supabase
+      .from('tournament_registrations')
+      .select('*')
+      .eq('id', registrationId)
+      .single();
+
+    if (fetchError) {
+      console.error('Registration not found:', fetchError);
+      return NextResponse.json(
+        { error: 'Registration not found' },
+        { status: 404 }
+      );
+    }
+
+    // Check if registration is in pending_payment status
+    if (registration.status !== 'pending_payment') {
+      console.warn('Registration is not in pending_payment status:', registration.status);
+      // If already registered, return success
+      if (registration.status === 'registered' && registration.payment_status === 'completed') {
+        return NextResponse.json({
+          success: true,
+          message: 'Registration is already confirmed',
+          registration
+        });
+      }
+      
+      return NextResponse.json(
+        { error: `Registration is not in pending status. Current status: ${registration.status}` },
+        { status: 400 }
+      );
+    }
+
     // Verify payment signature with Razorpay
-    if (!verifyPaymentSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
-      console.error('Invalid payment signature verification failed');
+    const isSignatureValid = verifyPaymentSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature);
+    if (!isSignatureValid) {
+      console.error('Invalid payment signature');
+      
+      // Update registration to failed status
+      await updateRegistrationStatus(registrationId, 'failed', {
+        payment_status: 'failed',
+        failure_reason: 'Invalid payment signature',
+        updated_at: new Date().toISOString()
+      });
+      
       return NextResponse.json(
         { error: 'Invalid payment signature' },
         { status: 400 }
@@ -47,6 +93,14 @@ export async function POST(req: NextRequest) {
     
     if (!paymentResult.success || !paymentResult.payment) {
       console.error('Razorpay API payment verification failed:', paymentResult.error);
+      
+      // Update registration to failed status
+      await updateRegistrationStatus(registrationId, 'failed', {
+        payment_status: 'failed',
+        failure_reason: paymentResult.error || 'Payment verification failed',
+        updated_at: new Date().toISOString()
+      });
+      
       return NextResponse.json(
         { error: 'Payment verification failed', details: paymentResult.error },
         { status: 400 }
@@ -62,25 +116,32 @@ export async function POST(req: NextRequest) {
     });
     
     // Check if payment is captured/successful
-    if (payment.status !== 'captured') {
+    if (payment.status !== 'captured' && payment.status !== 'authorized') {
       console.error('Payment not captured, current status:', payment.status);
+      
+      // Update registration to failed status
+      await updateRegistrationStatus(registrationId, 'failed', {
+        payment_status: 'failed',
+        failure_reason: `Payment not completed. Status: ${payment.status}`,
+        updated_at: new Date().toISOString()
+      });
+      
       return NextResponse.json(
         { error: 'Payment not completed', status: payment.status },
         { status: 400 }
       );
     }
 
-    // Update registration with payment information
+    // Update registration with payment information via the helper function
     try {
       await updatePaymentInfo(registrationId, {
         paymentStatus: 'completed',
         transactionId: razorpay_payment_id,
       });
-      console.log('Payment info updated in database');
+      console.log('Payment info updated in database via helper function');
     } catch (updateError) {
       console.error('Error updating registration payment info:', updateError);
-      // Payment is verified but database update failed
-      // This should be handled carefully - maybe add to a queue for retry
+      // Continue with direct update below
     }
 
     // Update registration status to confirmed
@@ -141,5 +202,35 @@ export async function POST(req: NextRequest) {
       { error: 'Payment verification failed', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }
     );
+  }
+}
+
+// Helper function to update registration status
+async function updateRegistrationStatus(
+  registrationId: string, 
+  status: string, 
+  additionalData: Record<string, any> = {}
+) {
+  try {
+    const { data, error } = await supabase
+      .from('tournament_registrations')
+      .update({
+        status,
+        ...additionalData
+      })
+      .eq('id', registrationId)
+      .select()
+      .single();
+      
+    if (error) {
+      console.error('Error updating registration status:', error);
+      return { success: false, error };
+    }
+    
+    console.log(`Registration ${registrationId} status updated to ${status}`);
+    return { success: true, data };
+  } catch (error) {
+    console.error('Error in updateRegistrationStatus:', error);
+    return { success: false, error };
   }
 } 

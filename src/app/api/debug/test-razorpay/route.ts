@@ -1,47 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { razorpay } from '@/lib/razorpay';
+import Razorpay from 'razorpay';
 
 /**
  * Debug endpoint to test Razorpay configuration and connectivity
  */
 export async function GET(req: NextRequest) {
   try {
-    console.log('Testing Razorpay configuration...');
+    console.log('=== Razorpay Test API Called ===');
     
-    // Check environment variables
-    const hasKeyId = !!process.env.RAZORPAY_KEY_ID;
-    const hasKeySecret = !!process.env.RAZORPAY_KEY_SECRET;
-    const keyIdPartial = process.env.RAZORPAY_KEY_ID?.substring(0, 8) + '***';
+    // Check for Razorpay credentials
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
     
-    console.log('Environment check:', {
-      hasKeyId,
-      hasKeySecret,
-      keyIdPartial,
-      razorpayInstance: !!razorpay
+    if (!keyId || !keySecret) {
+      console.error('Razorpay credentials not found in environment variables');
+      return NextResponse.json({
+        success: false,
+        error: 'Razorpay credentials not configured',
+        details: {
+          RAZORPAY_KEY_ID: keyId ? 'Present' : 'Missing',
+          RAZORPAY_KEY_SECRET: keySecret ? 'Present' : 'Missing',
+          NEXT_PUBLIC_RAZORPAY_KEY_ID: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ? 'Present' : 'Missing'
+        }
+      });
+    }
+    
+    // Show partial key ID for verification without exposing full key
+    const keyIdPartial = keyId.substring(0, 6) + '...' + keyId.substring(keyId.length - 4);
+    
+    // Initialize Razorpay
+    console.log('Initializing Razorpay with key:', keyIdPartial);
+    
+    const razorpay = new Razorpay({
+      key_id: keyId,
+      key_secret: keySecret
     });
-
-    if (!hasKeyId || !hasKeySecret) {
-      return NextResponse.json({
-        success: false,
-        error: 'Razorpay credentials missing',
-        details: {
-          hasKeyId,
-          hasKeySecret,
-          message: 'Please check your .env.local file for RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET'
-        }
-      });
-    }
-
-    if (!razorpay) {
-      return NextResponse.json({
-        success: false,
-        error: 'Razorpay instance not created',
-        details: {
-          message: 'Razorpay SDK failed to initialize'
-        }
-      });
-    }
-
+    
     // Test creating a small test order
     try {
       console.log('Testing order creation...');
