@@ -171,8 +171,8 @@ export async function POST(
     if (!tournament.registrationFee || tournament.registrationFee === 0) {
       registrationData.status = 'registered';
       registrationData.paymentStatus = 'completed'; // Use 'completed' for free tournaments
-      
-      const registration = await createRegistration(registrationData);
+    
+    const registration = await createRegistration(registrationData);
       
       console.log('DEBUG: Tournament registration - Free registration created successfully:', registration?.id);
       
@@ -212,14 +212,14 @@ export async function POST(
     } else if (error.code === '23505') {
       // Unique constraint violation - duplicate registration
       console.log('Duplicate registration detected:', error.message);
-      return NextResponse.json(
-        { 
-          error: 'You have already registered for this tournament.',
+        return NextResponse.json(
+          { 
+            error: 'You have already registered for this tournament.',
           details: 'Each player can only register once per tournament.',
           code: 'DUPLICATE_REGISTRATION'
-        },
-        { status: 409 } // Conflict status code
-      );
+          },
+          { status: 409 } // Conflict status code
+        );
     } else if (error.code === '23502' && error.message.includes('null value in column')) {
       // Handle null constraint errors
       return NextResponse.json(
