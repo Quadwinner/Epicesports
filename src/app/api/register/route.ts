@@ -4,12 +4,20 @@ import crypto from 'crypto';
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, email, password, gamertag, primaryGame, bio } = await req.json();
+    const { name, email, password, gamertag, primaryGame, bio, isOAuthUser } = await req.json();
 
     // Basic validation
-    if (!name || !email || !password || !gamertag) {
+    if (!name || !email || !gamertag) {
       return NextResponse.json(
         { error: 'Missing required fields' },
+        { status: 400 }
+      );
+    }
+    
+    // Password is required only for non-OAuth users
+    if (!isOAuthUser && !password) {
+      return NextResponse.json(
+        { error: 'Password is required for email registration' },
         { status: 400 }
       );
     }
@@ -46,29 +54,47 @@ export async function POST(req: NextRequest) {
       }
     }
     
-    // Create user in Supabase Auth
-    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true
-    });
+    let userId: string;
     
-    if (authError) {
-      console.error('Error creating user in Supabase Auth:', authError);
-      return NextResponse.json(
-        { error: `Failed to create user: ${authError.message}` },
-        { status: 500 }
-      );
-    }
-    
-    if (!authData.user) {
-      return NextResponse.json(
-        { error: 'Failed to create user account' },
-        { status: 500 }
-      );
+    if (isOAuthUser) {
+      // For OAuth users, try to find existing user by email
+      const { data: existingUser } = await supabaseAdmin.auth.admin.listUsers();
+      const oauthUser = existingUser.users.find(user => user.email === email);
+      
+      if (!oauthUser) {
+        return NextResponse.json(
+          { error: 'OAuth user not found. Please sign in with Google first.' },
+          { status: 400 }
+        );
+      }
+      
+      userId = oauthUser.id;
+    } else {
+      // Create user in Supabase Auth for email/password registration
+      const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true
+      });
+      
+      if (authError) {
+        console.error('Error creating user in Supabase Auth:', authError);
+        return NextResponse.json(
+          { error: `Failed to create user: ${authError.message}` },
+          { status: 500 }
+        );
+      }
+      
+      if (!authData.user) {
+        return NextResponse.json(
+          { error: 'Failed to create user account' },
+          { status: 500 }
+        );
+      }
+      
+      userId = authData.user.id;
     }
 
-    const userId = authData.user.id;
     const playerId = crypto.randomUUID();
     
     // Create entry in players table first

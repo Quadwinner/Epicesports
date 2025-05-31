@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import axios from 'axios';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isOAuthUser = searchParams.get('oauth') === 'google';
+  const oauthEmail = searchParams.get('email') || '';
+  
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
+    email: oauthEmail,
     password: '',
     confirmPassword: '',
     gamertag: '',
@@ -17,6 +21,12 @@ export default function RegisterPage() {
     bio: '',
     agreeToTerms: false
   });
+  
+  useEffect(() => {
+    if (oauthEmail) {
+      setFormData(prev => ({ ...prev, email: oauthEmail }));
+    }
+  }, [oauthEmail]);
   
   const [errors, setErrors] = useState<{ [key: string]: string[] }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -49,8 +59,14 @@ export default function RegisterPage() {
     // Validate form
     const newErrors: { [key: string]: string[] } = {};
     
-    if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = ['Passwords do not match'];
+    // Only validate password for non-OAuth users
+    if (!isOAuthUser) {
+      if (formData.password !== formData.confirmPassword) {
+        newErrors.confirmPassword = ['Passwords do not match'];
+      }
+      if (!formData.password) {
+        newErrors.password = ['Password is required'];
+      }
     }
     
     if (!formData.agreeToTerms) {
@@ -64,19 +80,30 @@ export default function RegisterPage() {
     }
     
     try {
-      // Use the MongoDB registration API
-      const response = await axios.post('/api/register', {
+      // Use the registration API
+      const registrationData: any = {
         name: formData.name,
         email: formData.email,
-        password: formData.password,
         gamertag: formData.gamertag,
         primaryGame: formData.primaryGame,
-        bio: formData.bio || ''
-      });
+        bio: formData.bio || '',
+        isOAuthUser: isOAuthUser
+      };
+      
+      // Only include password for non-OAuth users
+      if (!isOAuthUser) {
+        registrationData.password = formData.password;
+      }
+      
+      const response = await axios.post('/api/register', registrationData);
       
       if (response.status === 201) {
         // Registration successful
-        router.push('/login?registered=true');
+        if (isOAuthUser) {
+          router.push('/login?oauth_registered=true');
+        } else {
+          router.push('/login?registered=true');
+        }
       }
     } catch (error: any) {
       console.error('Registration error:', error);
@@ -108,10 +135,20 @@ export default function RegisterPage() {
       <div className="container mx-auto px-4 py-16">
         <div className="max-w-2xl mx-auto">
           <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold mb-4">Create Your Account</h1>
+            <h1 className="text-4xl font-bold mb-4">
+              {isOAuthUser ? 'Complete Your Registration' : 'Create Your Account'}
+            </h1>
             <p className="text-gray-300">
-              Join the EpicEsports India community to participate in tournaments, connect with other gamers, and track your performance.
+              {isOAuthUser 
+                ? 'Complete your profile to finish setting up your EpicEsports account.'
+                : 'Join the EpicEsports India community to participate in tournaments, connect with other gamers, and track your performance.'
+              }
             </p>
+            {isOAuthUser && (
+              <div className="bg-blue-600/20 border border-blue-400 text-blue-300 px-4 py-3 rounded mt-4">
+                <p>✅ You've signed in with Google. Please complete your gaming profile below.</p>
+              </div>
+            )}
           </div>
           
           {submitError && (
@@ -145,6 +182,7 @@ export default function RegisterPage() {
               <div>
                 <label htmlFor="email" className="block text-sm font-medium mb-2">
                   Email Address <span className="text-red-500">*</span>
+                  {isOAuthUser && <span className="text-blue-400 text-xs ml-2">(from Google)</span>}
                 </label>
                 <input
                   id="email"
@@ -152,7 +190,12 @@ export default function RegisterPage() {
                   type="email"
                   value={formData.email}
                   onChange={handleChange}
-                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  disabled={isOAuthUser}
+                  className={`w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 ${
+                    isOAuthUser 
+                      ? 'bg-slate-600 border-slate-500 text-gray-300 cursor-not-allowed' 
+                      : 'bg-slate-700 border-slate-600'
+                  }`}
                   required
                 />
                 {errors.email && (
@@ -218,46 +261,51 @@ export default function RegisterPage() {
                 />
               </div>
               
-              {/* Password Field */}
-              <div>
-                <label htmlFor="password" className="block text-sm font-medium mb-2">
-                  Password <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  required
-                />
-                {errors.password && (
-                  <p className="mt-1 text-sm text-red-400">{errors.password[0]}</p>
-                )}
-                <p className="mt-1 text-xs text-gray-400">
-                  Password must be at least 8 characters
-                </p>
-              </div>
-              
-              {/* Confirm Password Field */}
-              <div>
-                <label htmlFor="confirmPassword" className="block text-sm font-medium mb-2">
-                  Confirm Password <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type="password"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  required
-                />
-                {errors.confirmPassword && (
-                  <p className="mt-1 text-sm text-red-400">{errors.confirmPassword[0]}</p>
-                )}
-              </div>
+              {/* Password Fields - Only for non-OAuth users */}
+              {!isOAuthUser && (
+                <>
+                  {/* Password Field */}
+                  <div>
+                    <label htmlFor="password" className="block text-sm font-medium mb-2">
+                      Password <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      required
+                    />
+                    {errors.password && (
+                      <p className="mt-1 text-sm text-red-400">{errors.password[0]}</p>
+                    )}
+                    <p className="mt-1 text-xs text-gray-400">
+                      Password must be at least 8 characters
+                    </p>
+                  </div>
+                  
+                  {/* Confirm Password Field */}
+                  <div>
+                    <label htmlFor="confirmPassword" className="block text-sm font-medium mb-2">
+                      Confirm Password <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="confirmPassword"
+                      name="confirmPassword"
+                      type="password"
+                      value={formData.confirmPassword}
+                      onChange={handleChange}
+                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      required
+                    />
+                    {errors.confirmPassword && (
+                      <p className="mt-1 text-sm text-red-400">{errors.confirmPassword[0]}</p>
+                    )}
+                  </div>
+                </>
+              )}
               
               {/* Terms and Conditions */}
               <div className="flex items-start">

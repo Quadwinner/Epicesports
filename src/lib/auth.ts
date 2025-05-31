@@ -23,7 +23,7 @@ export const authOptions: NextAuthOptions = {
         try {
           console.log(`Attempting login for: ${credentials.email}`);
           
-          // First, check if user exists in Supabase Auth
+          // Check if user exists in Supabase Auth
           const { data, error } = await supabase.auth.signInWithPassword({
             email: credentials.email,
             password: credentials.password,
@@ -31,30 +31,6 @@ export const authOptions: NextAuthOptions = {
           
           if (error) {
             console.log('Supabase Auth login failed:', error.message);
-            
-            // For development only: Allow test credentials fallback
-            if (process.env.NODE_ENV === 'development' && 
-                (credentials.email === 'admin@example.com' && credentials.password === 'admin123') ||
-                (credentials.email === 'test@example.com' && credentials.password === 'Test123!')) {
-              console.log('Using development fallback login for test user');
-              
-              // Try to get the profile from player_profiles
-              const { data: testProfile } = await supabase
-                .from('player_profiles')
-                .select('*')
-                .eq('email', credentials.email)
-                .single();
-                
-              return {
-                id: testProfile?.user_id || 'dev-test-id',
-                name: testProfile?.display_name || 'Test User',
-                email: credentials.email,
-                role: testProfile?.role || 'member',
-                image: testProfile?.avatar_url || ''
-              };
-            }
-            
-            // Login failed, return null which will trigger a 401
             return null;
           }
           
@@ -101,15 +77,9 @@ export const authOptions: NextAuthOptions = {
             };
           }
           
-          // If no profile found at all, create minimal user object from auth data
-          console.log('No profile found, using minimal user data from auth');
-          return {
-            id: data.user.id,
-            name: data.user.email?.split('@')[0] || 'User',
-            email: data.user.email,
-            role: 'member',
-            image: ''
-          };
+          // If no profile found, reject the login - user must register first
+          console.log('No profile found for authenticated user - registration required');
+          return null;
         } catch (error) {
           console.error('Error in credential authorization:', error);
           return null;
@@ -118,7 +88,7 @@ export const authOptions: NextAuthOptions = {
     })
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user) {
         token.role = user.role || 'member';
         token.id = user.id;
@@ -131,6 +101,29 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id as string;
       }
       return session;
+    },
+    async signIn({ user, account, profile }) {
+      // For Google OAuth, check if user has completed registration
+      if (account?.provider === 'google') {
+        try {
+          // Check if user exists in our profile tables
+          const { data: playerProfile } = await supabase
+            .from('player_profiles')
+            .select('*')
+            .eq('email', user.email)
+            .single();
+          
+          if (!playerProfile) {
+            // User hasn't completed registration, redirect to registration
+            console.log('Google user needs to complete registration');
+            return '/register?oauth=google&email=' + encodeURIComponent(user.email || '');
+          }
+        } catch (error) {
+          console.error('Error checking Google user profile:', error);
+          return false;
+        }
+      }
+      return true;
     },
   },
   pages: {

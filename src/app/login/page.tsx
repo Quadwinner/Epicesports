@@ -11,6 +11,8 @@ export default function LoginPage() {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get('callbackUrl') || '/';
   const { data: session, status } = useSession();
+  const isRegistered = searchParams.get('registered') === 'true';
+  const isOAuthRegistered = searchParams.get('oauth_registered') === 'true';
   
   const [formData, setFormData] = useState({
     email: '',
@@ -163,6 +165,22 @@ export default function LoginPage() {
                 transition={{ duration: 0.5 }}
               >
                 <p className="text-red-400">{error}</p>
+              </motion.div>
+            )}
+            
+            {(isRegistered || isOAuthRegistered) && (
+              <motion.div 
+                className="glass-effect border border-green-500/30 text-white px-6 py-4 rounded-xl mb-6 bg-green-500/10"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.5 }}
+              >
+                <p className="text-green-400">
+                  {isOAuthRegistered 
+                    ? '✅ Registration completed! You can now sign in with your Google account.'
+                    : '✅ Registration successful! You can now sign in with your credentials.'
+                  }
+                </p>
               </motion.div>
             )}
             
