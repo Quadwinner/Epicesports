@@ -1,7 +1,7 @@
 import { supabaseAdmin } from './supabase';
 import { connectToDatabase } from './mongodb';
 import { ObjectId } from 'mongodb';
-import { hash } from 'bcrypt';
+import { hash } from 'bcryptjs';
 import crypto from 'crypto';
 import { createUUIDFromMongoId } from './migration-to-supabase';
 
