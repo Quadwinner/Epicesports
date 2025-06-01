@@ -18,7 +18,9 @@ export default function AccountSettings() {
     displayName: '',
     email: '',
     bio: '',
-    location: '',
+    country: '',
+    state: '',
+    city: '',
     mainGame: '',
     socialLinks: {
       discord: '',
@@ -47,7 +49,9 @@ export default function AccountSettings() {
         displayName: session?.user?.name || '',
         email: session?.user?.email || '',
         bio: '',
-        location: '',
+        country: '',
+        state: '',
+        city: '',
         mainGame: '',
         socialLinks: {
           discord: '',
@@ -105,7 +109,9 @@ export default function AccountSettings() {
           displayName: profile.displayName || profile.username || '',
           email: profile.email || session?.user?.email || '',
           bio: profile.bio || '',
-          location: profile.location || profile.city || '',
+          country: profile.country || '',
+          state: profile.state || '',
+          city: profile.city || '',
           mainGame: profile.mainGame || '',
           socialLinks: socialLinksData
         });
@@ -152,7 +158,9 @@ export default function AccountSettings() {
       const updateData = {
         displayName: formData.displayName,
         bio: formData.bio,
-        location: formData.location,
+        country: formData.country,
+        state: formData.state,
+        city: formData.city,
         mainGame: formData.mainGame,
         socialLinks: socialLinksArray
       };
@@ -291,14 +299,38 @@ export default function AccountSettings() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium mb-2 text-gray-300">Location</label>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">Country</label>
                     <input
                       type="text"
-                      name="location"
-                      value={formData.location}
+                      name="country"
+                      value={formData.country}
                       onChange={handleInputChange}
                       className="w-full glass-effect border border-neon-blue/30 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-neon-blue focus:border-neon-blue transition-all text-white placeholder-gray-400"
-                      placeholder="Your location"
+                      placeholder="India"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">State</label>
+                    <input
+                      type="text"
+                      name="state"
+                      value={formData.state}
+                      onChange={handleInputChange}
+                      className="w-full glass-effect border border-neon-blue/30 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-neon-blue focus:border-neon-blue transition-all text-white placeholder-gray-400"
+                      placeholder="State/Province"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-300">City</label>
+                    <input
+                      type="text"
+                      name="city"
+                      value={formData.city}
+                      onChange={handleInputChange}
+                      className="w-full glass-effect border border-neon-blue/30 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-neon-blue focus:border-neon-blue transition-all text-white placeholder-gray-400"
+                      placeholder="Your city"
                     />
                   </div>
 
@@ -310,13 +342,14 @@ export default function AccountSettings() {
                       onChange={handleInputChange}
                       className="w-full glass-effect border border-neon-blue/30 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-neon-blue focus:border-neon-blue transition-all text-white"
                     >
-                      <option value="">Select a game</option>
-                      <option value="valorant">Valorant</option>
-                      <option value="csgo">CS:GO</option>
-                      <option value="bgmi">BGMI</option>
-                      <option value="pubg">PUBG</option>
-                      <option value="apex">Apex Legends</option>
-                      <option value="other">Other</option>
+                      <option value="">Select your main game</option>
+                      <option value="Valorant">Valorant</option>
+                      <option value="BGMI">BGMI</option>
+                      <option value="Free Fire">Free Fire</option>
+                      <option value="Call of Duty Mobile">Call of Duty Mobile</option>
+                      <option value="FIFA">FIFA</option>
+                      <option value="Fortnite">Fortnite</option>
+                      <option value="Other">Other</option>
                     </select>
                   </div>
                 </div>
