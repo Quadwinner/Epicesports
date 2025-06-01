@@ -80,7 +80,12 @@ export default function TournamentsPage() {
         queryParams.append('sortBy', sortBy);
         
         // Make API call to fetch tournaments from our backend
-        const response = await axios.get(`/api/tournaments?${queryParams.toString()}`);
+        const response = await axios.get(`/api/tournaments?${queryParams.toString()}`, {
+          timeout: 10000, // 10 second timeout
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
         
         // Set fallback flag if data is mock data
         setIsFallbackData(response.data.isFallback || false);
@@ -101,8 +106,52 @@ export default function TournamentsPage() {
         setError(null);
       } catch (err) {
         console.error('Error fetching tournaments:', err);
-        setError('Failed to load tournaments. Please try again later.');
-        setTournaments([]);
+        
+        // Use fallback data if API fails
+        const fallbackTournaments = [
+          {
+            id: 1,
+            name: "EpicEsports Valorant Championship",
+            game: "Valorant",
+            gameImage: "/images/valorant.jpg",
+            startDate: "2024-06-15",
+            endDate: "2024-06-20",
+            registrationDeadline: "2024-06-10",
+            prizePool: "₹1,00,000",
+            teamSize: 5,
+            maxTeams: 16,
+            currentTeams: 14,
+            location: "Online",
+            status: "upcoming" as const,
+            organizer: {
+              name: "EpicEsports",
+              verified: true
+            }
+          },
+          {
+            id: 2,
+            name: "Delhi Gaming Festival - BGMI Tournament",
+            game: "BGMI",
+            gameImage: "/images/bgmi.jpg",
+            startDate: "2024-07-05",
+            endDate: "2024-07-07",
+            registrationDeadline: "2024-07-01",
+            prizePool: "₹50,000",
+            teamSize: 4,
+            maxTeams: 20,
+            currentTeams: 18,
+            location: "Delhi, India",
+            status: "upcoming" as const,
+            organizer: {
+              name: "Delhi Gaming Association",
+              verified: true
+            }
+          }
+        ];
+        
+        setTournaments(fallbackTournaments);
+        setIsFallbackData(true);
+        setError('Unable to connect to server. Showing sample tournaments.');
       } finally {
         setIsLoading(false);
       }
