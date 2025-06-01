@@ -22,6 +22,12 @@ const nextConfig = {
     config.optimization.usedExports = false;
     config.optimization.sideEffects = false;
     
+    // Add module resolution aliases
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      '@/lib/supabase': require('path').resolve('./src/lib/supabase'),
+    };
+    
     if (!isServer) {
       // Don't resolve native modules on the client
       config.resolve.fallback = {
@@ -52,6 +58,16 @@ const nextConfig = {
   },
   // Move serverComponentsExternalPackages to root level
   serverExternalPackages: ['bcrypt', 'mongodb-client-encryption'],
+  // Add module path aliases
+  async rewrites() {
+    return {
+      afterFiles: [
+        // Handle module path aliases
+        { source: '/@/lib/supabase', destination: '/src/lib/supabase' },
+        { source: '/@/components', destination: '/src/components' }
+      ]
+    };
+  }
 };
 
 export default nextConfig; 
