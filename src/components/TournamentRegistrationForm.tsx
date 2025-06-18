@@ -112,15 +112,15 @@ export default function TournamentRegistrationForm({
 
         // Initialize Razorpay
         console.log('Razorpay order result:', orderResult);
-        console.log('Payment amount:', orderResult.amount, 'Currency:', orderResult.currency);
-        console.log('Amount in paise:', orderResult.amount, 'Amount in rupees:', (orderResult.amount / 100));
+        console.log('Payment amount:', orderResult.order.amount, 'Currency:', orderResult.order.currency);
+        console.log('Amount in paise:', orderResult.order.amount, 'Amount in rupees:', (orderResult.order.amount / 100));
         console.log('Expected amount: ₹' + tournament.registrationFee);
         console.log('DETAILED AMOUNT CHECK:');
         console.log('  Tournament fee from props:', tournament.registrationFee);
         console.log('  Amount sent to API:', tournament.registrationFee * 100);
-        console.log('  Amount returned from API:', orderResult.amount);
-        console.log('  Amount being sent to Razorpay:', orderResult.amount);
-        console.log('  Razorpay should show: ₹' + (orderResult.amount / 100));
+        console.log('  Amount returned from API:', orderResult.order.amount);
+        console.log('  Amount being sent to Razorpay:', orderResult.order.amount);
+        console.log('  Razorpay should show: ₹' + (orderResult.order.amount / 100));
         
         // Check if key_id is present in the response
         if (!orderResult.key_id) {
@@ -129,11 +129,11 @@ export default function TournamentRegistrationForm({
         
         const options = {
           key: orderResult.key_id,
-          amount: orderResult.amount,
-          currency: orderResult.currency,
+          amount: orderResult.order.amount,
+          currency: orderResult.order.currency,
           name: 'EpicEsports',
-          description: `Registration for ${tournament.name} - ₹${orderResult.amount / 100}`,
-          order_id: orderResult.id,
+          description: `Registration for ${tournament.name} - ₹${orderResult.order.amount / 100}`,
+          order_id: orderResult.order.id,
           handler: async function (response: any) {
             try {
               console.log('Razorpay payment response:', response);
