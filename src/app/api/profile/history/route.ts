@@ -106,24 +106,24 @@ export async function GET(req: NextRequest) {
           }
           
           const { data: regData, error: regError } = await supabaseAdmin
-            .from('tournament_registrations')
-            .select(`
-              id,
-              tournament_id,
+        .from('tournament_registrations')
+        .select(`
+          id,
+          tournament_id,
               team_data,
-              status,
-              payment_status,
-              created_at,
-              tournaments!inner (
-                name,
-                game,
-                start_date
-              )
-            `)
+          status,
+          payment_status,
+          created_at,
+          tournaments!inner (
+            name,
+            game,
+            start_date
+          )
+        `)
             .eq('player_id', playerId)
             .in('status', ['registered', 'confirmed']) // Show both registered and confirmed
-            .order('created_at', { ascending: false });
-        
+        .order('created_at', { ascending: false });
+      
         console.log(`DEBUG: Profile history - Query result for ${playerId}:`, { 
           registrationsFound: regData?.length || 0, 
           error: regError?.message 

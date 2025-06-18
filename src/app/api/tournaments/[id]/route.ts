@@ -94,15 +94,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           // Update the count in the database using admin client
           if (supabaseAdmin) {
             const { error: updateError } = await supabaseAdmin
-              .from('tournaments')
-              .update({ current_teams: count })
-              .eq('id', id);
-              
-            if (!updateError) {
-              // Update the count in the response
-              tournament.currentTeams = count;
-            } else {
-              console.error('Error updating tournament team count:', updateError);
+            .from('tournaments')
+            .update({ current_teams: count })
+            .eq('id', id);
+            
+          if (!updateError) {
+            // Update the count in the response
+            tournament.currentTeams = count;
+          } else {
+            console.error('Error updating tournament team count:', updateError);
             }
           }
         }

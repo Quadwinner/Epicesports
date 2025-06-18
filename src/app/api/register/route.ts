@@ -59,11 +59,11 @@ export async function POST(req: NextRequest) {
       
       if (emailExists) {
         console.log('Returning 409 - email already exists');
-        return NextResponse.json(
-          { error: 'User with this email already exists' },
-          { status: 409 }
-        );
-      }
+      return NextResponse.json(
+        { error: 'User with this email already exists' },
+        { status: 409 }
+      );
+    }
     
       if (usernameExists) {
         console.log('Returning 409 - username already exists');

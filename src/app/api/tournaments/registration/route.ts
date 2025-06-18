@@ -248,9 +248,9 @@ export async function POST(req: NextRequest) {
           .from('tournaments')
           .update({ current_teams: newCount })
           .eq('id', data.tournamentId);
-          
-        if (updateError) {
-          console.error('Failed to update tournament count:', updateError);
+      
+      if (updateError) {
+        console.error('Failed to update tournament count:', updateError);
         } else {
           console.log('Successfully updated tournament count to:', newCount);
         }
@@ -261,7 +261,7 @@ export async function POST(req: NextRequest) {
       console.error('Error updating tournament count:', countError);
       // Don't fail the registration if team count update fails
     }
-
+    
     return NextResponse.json({
       success: true,
       message: 'Successfully registered for tournament',
@@ -358,7 +358,7 @@ export async function GET(req: NextRequest) {
       paymentStatus: reg.payment_status,
       registeredAt: reg.created_at
     })) || [];
-
+    
     return NextResponse.json({ registrations: transformedRegistrations });
   } catch (error: any) {
     console.error('Error fetching registrations:', error);

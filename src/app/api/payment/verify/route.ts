@@ -97,17 +97,17 @@ export async function POST(req: NextRequest) {
     
     if (!testMode && razorpay_order_id && razorpay_signature) {
       isSignatureValid = verifyPaymentSignature(
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature
-      );
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature
+    );
 
-      if (!isSignatureValid) {
-        return NextResponse.json(
-          { error: 'Invalid payment signature' },
-          { status: 400 }
-        );
-      }
+    if (!isSignatureValid) {
+      return NextResponse.json(
+        { error: 'Invalid payment signature' },
+        { status: 400 }
+      );
+    }
     } else if (testMode) {
       console.log('Skipping signature verification for test mode payment');
     }
@@ -116,23 +116,23 @@ export async function POST(req: NextRequest) {
     let payment = null;
     
     if (!testMode) {
-      const paymentResult = await verifyPayment(razorpay_payment_id);
-      
-      if (!paymentResult.success || !paymentResult.payment) {
-        return NextResponse.json(
-          { error: 'Payment verification failed', details: paymentResult.error },
-          { status: 400 }
-        );
-      }
+    const paymentResult = await verifyPayment(razorpay_payment_id);
+    
+    if (!paymentResult.success || !paymentResult.payment) {
+      return NextResponse.json(
+        { error: 'Payment verification failed', details: paymentResult.error },
+        { status: 400 }
+      );
+    }
 
       payment = paymentResult.payment;
-      
-      // Check if payment is captured/successful
-      if (payment.status !== 'captured') {
-        return NextResponse.json(
-          { error: 'Payment not completed', status: payment.status },
-          { status: 400 }
-        );
+    
+    // Check if payment is captured/successful
+    if (payment.status !== 'captured') {
+      return NextResponse.json(
+        { error: 'Payment not completed', status: payment.status },
+        { status: 400 }
+      );
       }
     } else {
       console.log('Skipping Razorpay API verification for test mode payment');
@@ -142,9 +142,9 @@ export async function POST(req: NextRequest) {
     try {
       if (finalRegistrationId) {
         await updatePaymentInfo(finalRegistrationId, {
-          paymentStatus: 'completed',
-          transactionId: razorpay_payment_id,
-        });
+        paymentStatus: 'completed',
+        transactionId: razorpay_payment_id,
+      });
       }
     } catch (updateError) {
       console.error('Error updating registration payment info:', updateError);

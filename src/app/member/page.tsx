@@ -553,8 +553,8 @@ export default function MemberDashboard() {
               {/* Achievements */}
               <div className="card-gaming">
                 <h2 className="section-title">Achievements & Badges</h2>
-                                  {profileData?.achievements && profileData.achievements.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {profileData?.achievements && profileData.achievements.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {profileData.achievements.map((achievement: any, index: number) => (
                       <motion.div 
                         key={index} 

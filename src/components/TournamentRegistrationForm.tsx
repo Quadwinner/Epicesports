@@ -122,8 +122,13 @@ export default function TournamentRegistrationForm({
         console.log('  Amount being sent to Razorpay:', orderResult.amount);
         console.log('  Razorpay should show: ₹' + (orderResult.amount / 100));
         
+        // Check if key_id is present in the response
+        if (!orderResult.key_id) {
+          throw new Error('Payment gateway key is missing. Please check server configuration.');
+        }
+        
         const options = {
-          key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+          key: orderResult.key_id,
           amount: orderResult.amount,
           currency: orderResult.currency,
           name: 'EpicEsports',
@@ -394,7 +399,7 @@ export default function TournamentRegistrationForm({
             {/* Step 1: Team Information */}
             {step === 1 && (
               <div className="space-y-4">
-                <div>
+              <div>
                   <label className="block text-white mb-2 font-medium">Team Name *</label>
                   <input
                     type="text"
