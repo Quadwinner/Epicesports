@@ -73,6 +73,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       const { supabaseAdmin } = await import('@/lib/supabase');
       
       // Count registrations for this tournament
+      if (!supabaseAdmin) {
+        console.error('supabaseAdmin not available');
+        return NextResponse.json({ tournament });
+      }
+      
       const { count, error: countError } = await supabaseAdmin
         .from('tournament_registrations')
         .select('*', { count: 'exact', head: true })
@@ -87,16 +92,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           console.log(`Updating tournament current_teams from ${tournament.currentTeams} to ${count}`);
           
           // Update the count in the database using admin client
-          const { error: updateError } = await supabaseAdmin
-            .from('tournaments')
-            .update({ current_teams: count })
-            .eq('id', id);
-            
-          if (!updateError) {
-            // Update the count in the response
-            tournament.currentTeams = count;
-          } else {
-            console.error('Error updating tournament team count:', updateError);
+          if (supabaseAdmin) {
+            const { error: updateError } = await supabaseAdmin
+              .from('tournaments')
+              .update({ current_teams: count })
+              .eq('id', id);
+              
+            if (!updateError) {
+              // Update the count in the response
+              tournament.currentTeams = count;
+            } else {
+              console.error('Error updating tournament team count:', updateError);
+            }
           }
         }
       } else if (countError) {

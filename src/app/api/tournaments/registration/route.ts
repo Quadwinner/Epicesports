@@ -70,6 +70,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Variable to store the final player ID to use
+    let playerId: string | null = null;
+
     // First, check if player exists by ID or email
     let { data: existingPlayer, error: playerCheckError } = await supabaseAdmin
       .from('players')
@@ -141,18 +144,22 @@ export async function POST(req: NextRequest) {
           console.error('Alternative player creation failed:', altError);
         } else {
           console.log('Created player with auto-generated ID:', altPlayer.id);
-          // Update registrationData to use the new player ID
-          registrationData.player_id = altPlayer.id;
+          // Update registrationData to use the new player ID (will be declared below)
+          playerId = altPlayer.id;
         }
       } else {
         console.log('Created player successfully:', newPlayer.id);
+        playerId = newPlayer.id;
       }
     }
+
+    // Use the determined player ID (either existing player, new player, or alternative player)
+    const finalPlayerId = playerId || existingPlayer?.id || userId;
 
     // Create the registration using admin client to bypass RLS
     let registrationData = {
       tournament_id: data.tournamentId,
-      player_id: existingPlayer?.id || userId,
+      player_id: finalPlayerId,
       team_data: {
         teamName: data.teamName || 'Individual Entry',
         leaderName: data.leaderName || session.user.name,

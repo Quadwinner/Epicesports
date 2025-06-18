@@ -3,8 +3,7 @@ import { verifyPaymentSignature, verifyPayment } from '@/lib/razorpay';
 import { updatePaymentInfo } from '@/lib/supabase-registrations';
 import { getServerSession } from 'next-auth';
 import { z } from 'zod';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabase';
+import { supabase, supabaseAdmin } from '@/lib/supabase';
 
 const verifyPaymentSchema = z.object({
   razorpay_order_id: z.string().optional(), // Make optional for test mode
@@ -66,6 +65,13 @@ export async function POST(req: NextRequest) {
       console.log('No registration ID provided, searching by user session...');
       
       // Find the most recent registration for this user for a paid tournament
+      if (!supabaseAdmin) {
+        return NextResponse.json(
+          { error: 'Database configuration error' },
+          { status: 500 }
+        );
+      }
+      
       const { data: recentRegistrations, error: searchError } = await supabaseAdmin
         .from('tournament_registrations')
         .select('id, tournament_id, tournaments!inner(registration_fee)')
@@ -76,7 +82,7 @@ export async function POST(req: NextRequest) {
       if (!searchError && recentRegistrations && recentRegistrations.length > 0) {
         // Find the most recent paid tournament registration
         const paidRegistration = recentRegistrations.find(reg => 
-          reg.tournaments && reg.tournaments.registration_fee > 0
+          reg.tournaments && (reg.tournaments as any).registration_fee > 0
         );
         
         if (paidRegistration) {
@@ -154,6 +160,13 @@ export async function POST(req: NextRequest) {
     }
 
     // Update registration status to confirmed using admin client
+    if (!supabaseAdmin) {
+      return NextResponse.json(
+        { error: 'Database configuration error' },
+        { status: 500 }
+      );
+    }
+    
     const { data: updatedRegistration, error: updateError } = await supabaseAdmin
       .from('tournament_registrations')
       .update({

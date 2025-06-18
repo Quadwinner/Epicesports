@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
     console.log('Order details:', {
       id: orderResult.order.id,
       amount: orderResult.order.amount,
-      amountInRupees: orderResult.order.amount / 100,
+      amountInRupees: Number(orderResult.order.amount) / 100,
       currency: orderResult.order.currency
     });
 
