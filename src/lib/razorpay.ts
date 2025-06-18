@@ -27,7 +27,7 @@ export async function createRazorpayOrder(params: CreateOrderParams) {
       console.warn('Razorpay credentials not found. Using mock payment for development.');
       const mockOrder = {
         id: `order_mock_${Date.now()}`,
-        amount: params.amount * 100,
+        amount: params.amount, // Amount already in paise
         currency: params.currency || 'INR',
         receipt: params.receipt || `receipt_${Date.now()}`,
         status: 'created',
@@ -42,11 +42,25 @@ export async function createRazorpayOrder(params: CreateOrderParams) {
       };
     }
 
-    const order = await razorpay.orders.create({
-      amount: params.amount * 100, // Convert to paise
+    console.log('Creating Razorpay order with params:', {
+      amount: params.amount,
       currency: params.currency || 'INR',
       receipt: params.receipt || `receipt_${Date.now()}`,
       notes: params.notes || {},
+    });
+
+    const order = await razorpay.orders.create({
+      amount: params.amount, // Amount already in paise
+      currency: params.currency || 'INR',
+      receipt: params.receipt || `receipt_${Date.now()}`,
+      notes: params.notes || {},
+    });
+
+    console.log('Razorpay order created:', {
+      id: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      status: order.status
     });
     
     return {

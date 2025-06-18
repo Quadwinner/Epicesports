@@ -67,13 +67,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       }, { status: 200 });
     }
     
-    // Get accurate team count by counting actual registrations
+    // Get accurate team count by counting actual registrations using admin client
     try {
+      // Import admin client to bypass RLS
+      const { supabaseAdmin } = await import('@/lib/supabase');
+      
       // Count registrations for this tournament
-      const { count, error: countError } = await supabase
+      const { count, error: countError } = await supabaseAdmin
         .from('tournament_registrations')
         .select('*', { count: 'exact', head: true })
-        .eq('tournament_id', id);
+        .eq('tournament_id', id)
+        .eq('status', 'registered'); // Only count active registrations
         
       if (!countError && count !== null) {
         console.log(`Found ${count} registrations for tournament ${id}`);
@@ -82,8 +86,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         if (tournament.currentTeams !== count) {
           console.log(`Updating tournament current_teams from ${tournament.currentTeams} to ${count}`);
           
-          // Update the count in the database
-          const { error: updateError } = await supabase
+          // Update the count in the database using admin client
+          const { error: updateError } = await supabaseAdmin
             .from('tournaments')
             .update({ current_teams: count })
             .eq('id', id);

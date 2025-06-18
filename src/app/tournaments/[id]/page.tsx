@@ -11,7 +11,7 @@ import TournamentRegistrationForm from '@/components/TournamentRegistrationForm'
 
 // Tournament type definition
 type Tournament = {
-  _id: string;
+  id: string;
   name: string;
   game: string;
   gameImage: string;

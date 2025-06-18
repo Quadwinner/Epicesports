@@ -50,6 +50,14 @@ export async function POST(req: NextRequest) {
 
     const { amount, tournamentId, teamName, currency } = result.data;
 
+    console.log('Processing payment order:', {
+      amount: amount,
+      amountInRupees: amount / 100,
+      currency: currency,
+      tournamentId: tournamentId,
+      teamName: teamName
+    });
+
     // Create a short receipt ID (max 40 characters)
     // Use first 8 chars of tournament ID + timestamp suffix
     const shortTournamentId = tournamentId.substring(0, 8);
@@ -129,6 +137,12 @@ export async function POST(req: NextRequest) {
     }
 
     console.log('Payment order created successfully:', orderResult.order.id);
+    console.log('Order details:', {
+      id: orderResult.order.id,
+      amount: orderResult.order.amount,
+      amountInRupees: orderResult.order.amount / 100,
+      currency: orderResult.order.currency
+    });
 
     // Check if this is a mock order (for development)
     if (orderResult.isMock) {

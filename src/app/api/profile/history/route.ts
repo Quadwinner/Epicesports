@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseAdmin } from '@/lib/supabase';
 
 /**
  * GET player tournament history
@@ -56,40 +56,83 @@ export async function GET(req: NextRequest) {
     // Get tournament registrations directly from the database
     try {      
       // First, let's see what registrations exist in the database
-      const { data: allRegistrations, error: allError } = await supabase
+      const { data: allRegistrations, error: allError } = await supabaseAdmin
         .from('tournament_registrations')
-        .select('user_id, tournament_id, status, created_at')
+        .select('player_id, tournament_id, status, created_at')
         .limit(10);
       
       if (!allError && allRegistrations) {
         console.log('DEBUG: Profile history - Sample registrations in database:', allRegistrations);
       }
       
-      // Query registrations for this user
-      const { data: registrations, error } = await supabase
-        .from('tournament_registrations')
-        .select(`
-          id,
-          tournament_id,
-          team_name,
-          status,
-          payment_status,
-          created_at,
-          tournaments!inner (
-            name,
-            game,
-            start_date
-          )
-        `)
-        .eq('user_id', userId)
-        .eq('status', 'registered') // Only show confirmed registrations
-        .order('created_at', { ascending: false });
+      // Try to find player by email first
+      let playerIdFromEmail = null;
+      if (session.user.email) {
+        const { data: playerByEmail } = await supabaseAdmin
+          .from('players')
+          .select('id')
+          .eq('email', session.user.email)
+          .maybeSingle();
+          
+        if (playerByEmail) {
+          playerIdFromEmail = playerByEmail.id;
+          console.log('DEBUG: Profile history - Found player ID by email:', playerIdFromEmail);
+        }
+      }
       
-      console.log('DEBUG: Profile history - Query with converted userId:', userId);
-      console.log('DEBUG: Profile history - Query result:', { 
-        registrationsFound: registrations?.length || 0, 
-        error: error?.message 
-      });
+      // Create list of player IDs to try
+      const playerIdsToTry = [userId, originalUserId];
+      if (playerIdFromEmail && !playerIdsToTry.includes(playerIdFromEmail)) {
+        playerIdsToTry.push(playerIdFromEmail);
+      }
+      
+      let registrations = null;
+      let error = null;
+      
+      // Try each player ID until we find registrations
+      for (const playerId of playerIdsToTry) {
+        console.log('DEBUG: Profile history - Trying player ID:', playerId);
+        
+        const { data: regData, error: regError } = await supabaseAdmin
+          .from('tournament_registrations')
+          .select(`
+            id,
+            tournament_id,
+            team_data,
+            status,
+            payment_status,
+            created_at,
+            tournaments!inner (
+              name,
+              game,
+              start_date
+            )
+          `)
+          .eq('player_id', playerId)
+          .in('status', ['registered', 'confirmed']) // Show both registered and confirmed
+          .order('created_at', { ascending: false });
+        
+        console.log(`DEBUG: Profile history - Query result for ${playerId}:`, { 
+          registrationsFound: regData?.length || 0, 
+          error: regError?.message 
+        });
+        
+        if (!regError && regData && regData.length > 0) {
+          registrations = regData;
+          console.log(`DEBUG: Profile history - Found ${regData.length} registrations with player ID: ${playerId}`);
+          break;
+        }
+      }
+      
+      if (registrations && registrations.length > 0) {
+        console.log('DEBUG: Profile history - Found registrations:', registrations.map(r => ({
+          id: r.id,
+          tournamentId: r.tournament_id,
+          playerId: r.player_id,
+          status: r.status,
+          paymentStatus: r.payment_status
+        })));
+      }
       
       if (error) {
         console.error('Error fetching registrations:', error);
@@ -100,18 +143,7 @@ export async function GET(req: NextRequest) {
       }
       
       if (!registrations || registrations.length === 0) {
-        console.log('No confirmed registrations found for converted user ID:', userId);
-        
-        // Let's also try a broader search to see if the user ID might be stored differently
-        const { data: broadSearch, error: broadError } = await supabase
-          .from('tournament_registrations')
-          .select('user_id, tournament_id, status')
-          .or(`user_id.eq.${userId},user_id.eq.${originalUserId},user_id.eq.${session.user.email}`);
-        
-        if (!broadError && broadSearch) {
-          console.log('DEBUG: Profile history - Broad search results:', broadSearch);
-        }
-        
+        console.log('No registrations found for any of the tried player IDs');
         return NextResponse.json({ registrations: [] });
       }
       
@@ -122,7 +154,7 @@ export async function GET(req: NextRequest) {
         tournamentName: reg.tournaments?.name || `Tournament ${reg.tournament_id.substring(0, 8)}`,
         game: reg.tournaments?.game || 'Game',
         startDate: reg.tournaments?.start_date || reg.created_at,
-        teamName: reg.team_name || 'Individual',
+        teamName: reg.team_data?.teamName || 'Individual',
         registrationStatus: reg.status || 'pending',
         paymentStatus: reg.payment_status || 'pending',
         registrationDate: reg.created_at
