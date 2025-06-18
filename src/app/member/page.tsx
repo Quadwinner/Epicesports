@@ -553,9 +553,9 @@ export default function MemberDashboard() {
               {/* Achievements */}
               <div className="card-gaming">
                 <h2 className="section-title">Achievements & Badges</h2>
-                {profileData?.achievements && profileData.achievements.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {profileData.achievements.map((achievement, index) => (
+                                  {profileData?.achievements && profileData.achievements.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {profileData.achievements.map((achievement: any, index: number) => (
                       <motion.div 
                         key={index} 
                         className="glass-effect p-6 rounded-xl border border-neon-blue/20 hover:border-neon-blue/50 transition-all group"

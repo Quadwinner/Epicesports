@@ -78,6 +78,13 @@ export async function getTournaments({
   sortBy = 'startDate',
   featured = false,
   limit = 100
+}: {
+  game?: string | null;
+  status?: string | null;
+  teamSize?: string | null;
+  sortBy?: string;
+  featured?: boolean;
+  limit?: number;
 } = {}) {
   try {
     let query = supabase

@@ -6,16 +6,29 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 
+interface Payment {
+  id: string;
+  teamName: string;
+  tournamentName: string;
+  amount: number;
+  currency: string;
+  status: string;
+  paymentMethod: string;
+  date: string;
+  playerEmail: string;
+  playerName: string;
+}
+
 export default function PaymentsManagement() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const [payments, setPayments] = useState([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedDateRange, setSelectedDateRange] = useState('all');
   const [totalRevenue, setTotalRevenue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [showReceiptModal, setShowReceiptModal] = useState(false);
-  const [selectedPayment, setSelectedPayment] = useState(null);
+  const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
 
   // Simulated mock data
   useEffect(() => {
@@ -115,12 +128,12 @@ export default function PaymentsManagement() {
     );
   }
 
-  const handleViewReceipt = (payment) => {
+  const handleViewReceipt = (payment: Payment) => {
     setSelectedPayment(payment);
     setShowReceiptModal(true);
   };
 
-  const getStatusColor = (status) => {
+  const getStatusColor = (status: string) => {
     switch (status) {
       case 'completed':
         return 'bg-green-900 text-green-200';
@@ -135,7 +148,7 @@ export default function PaymentsManagement() {
     }
   };
 
-  const formatDate = (dateString) => {
+  const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   };

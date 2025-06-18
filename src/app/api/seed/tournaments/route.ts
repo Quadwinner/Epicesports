@@ -82,12 +82,12 @@ export async function GET(req: NextRequest) {
     }
     
     return NextResponse.json(result);
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error seeding tournaments:', error);
     return NextResponse.json(
       { 
         error: 'Failed to seed tournaments', 
-        details: error.message || 'Unknown error'
+        details: error?.message || 'Unknown error'
       },
       { status: 500 }
     );

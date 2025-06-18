@@ -54,9 +54,9 @@ export default function ProfileSetupPage() {
         const response = await axios.get(`/api/profile/username-check?username=${encodeURIComponent(formData.username)}`);
         console.log('Username check response:', response.data);
         setUsernameAvailable(response.data.available);
-      } catch (err) {
+      } catch (err: any) {
         console.error('Error checking username availability:', err);
-        console.error('Error response:', err.response?.data);
+        console.error('Error response:', err?.response?.data);
         
         // Default to unavailable if there's an error, but don't show an error message
         setUsernameAvailable(false);

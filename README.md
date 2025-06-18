@@ -17,7 +17,7 @@ EpicEsports India is a comprehensive platform for competitive gaming in India, d
 
 - **Frontend**: Next.js, React, TypeScript, Tailwind CSS
 - **Backend**: Next.js API routes
-- **Database**: MongoDB or Supabase
+- **Database**: Supabase
 - **Authentication**: JWT, bcrypt for password hashing
 - **Deployment**: Vercel (recommended)
 
@@ -161,7 +161,7 @@ For questions or support, please contact:
 
 - [Next.js](https://nextjs.org/)
 - [Tailwind CSS](https://tailwindcss.com/)
-- [MongoDB](https://www.mongodb.com/)
+- [Supabase](https://supabase.com/)
 - [Vercel](https://vercel.com/)
 
 ## Troubleshooting

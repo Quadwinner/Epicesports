@@ -4,12 +4,19 @@
 // Export from main supabase file
 export * from '../supabase';
 
-// Export from specific utility files
-export * from '../supabase-auth';
-export * from '../supabase-players';
-export * from '../supabase-profiles';
+// Export auth-specific functions (avoiding duplicates)
+export { 
+  signUpWithEmail, 
+  signInWithEmail, 
+  signInWithGoogle, 
+  signOut, 
+  getSession, 
+  getCurrentUser,
+  updateUserProfile 
+} from '../supabase-auth';
+
+// Export from specific utility files (main supabase.ts has all the core functions we need)
 export * from '../supabase-registrations';
-export * from '../supabase-registration';
 export * from '../supabase-leaderboard';
 
 // Export additional specialized functions as needed

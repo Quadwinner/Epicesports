@@ -24,7 +24,6 @@ const nextConfig = {
         child_process: false,
         '@mapbox/node-pre-gyp': false,
         'canvas': false,
-        'mongodb-client-encryption': false,
         aws4: false,
       };
     }

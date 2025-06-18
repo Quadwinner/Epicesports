@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     console.log(`Debug Profile API - User ID: ${userId}, Email: ${userEmail}, Username: ${username}`);
     
     // Get full tournament registrations with tournament data
-    let registrations: TournamentRegistration[] = [];
+    let registrations: any[] = [];
     try {
       if (userId) {
         registrations = await getUserTournamentRegistrations(userId);

@@ -636,7 +636,7 @@ export default function TournamentDetailsPage() {
         {showRegistrationForm && tournament && (
           <TournamentRegistrationForm 
             tournament={tournament}
-            onClose={() => setShowRegistrationForm(false)}
+            onCancel={() => setShowRegistrationForm(false)}
             onSuccess={handleRegistrationSuccess}
           />
         )}

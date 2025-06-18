@@ -32,6 +32,13 @@ export async function POST(req: NextRequest) {
     // Get the user ID
     const userId = session.user.id;
     
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID not found in session' },
+        { status: 400 }
+      );
+    }
+    
     // Register the player for the tournament
     const registration = await registerPlayerForTournament(
       userId,
@@ -66,12 +73,12 @@ export async function POST(req: NextRequest) {
       message: 'Successfully registered for tournament',
       registration
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error registering for tournament:', error);
     
     return NextResponse.json({
       error: 'Failed to register for tournament',
-      details: error.message || 'An unknown error occurred'
+      details: error?.message || 'An unknown error occurred'
     }, { status: 500 });
   }
 }
@@ -92,6 +99,13 @@ export async function GET(req: NextRequest) {
     }
     
     const userId = session.user.id;
+    
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID not found in session' },
+        { status: 400 }
+      );
+    }
     
     // This should be implemented in lib/supabase.ts
     // For now, we're using mock data
@@ -123,12 +137,12 @@ export async function GET(req: NextRequest) {
     ];
     
     return NextResponse.json({ registrations: mockRegistrations });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error fetching registrations:', error);
     
     return NextResponse.json({
       error: 'Failed to fetch registrations',
-      details: error.message || 'An unknown error occurred'
+      details: error?.message || 'An unknown error occurred'
     }, { status: 500 });
   }
 }

@@ -30,6 +30,13 @@ export async function POST() {
     
     const userId = session.user.id;
     
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID not found in session' },
+        { status: 400 }
+      );
+    }
+    
     // Generate a sample user profile
     const profile = {
       userId: userId,
@@ -125,7 +132,7 @@ export async function POST() {
           { name: 'Player 3', role: 'Member', email: 'player3@example.com' }
         ]),
         captain_info: JSON.stringify({
-          name: session.user.name || 'Captain',
+          name: session.user?.name || 'Captain',
           phone: '1234567890',
           discord: 'captain#1234'
         }),

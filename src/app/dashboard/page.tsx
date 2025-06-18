@@ -8,16 +8,37 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 
+interface Profile {
+  username: string;
+  displayName?: string;
+  avatarUrl?: string;
+  experienceLevel?: string;
+  mainGame?: string;
+  bio?: string;
+  // Add other profile properties as needed
+  [key: string]: any;
+}
+
+interface TournamentRegistration {
+  registrationId?: string;
+  tournamentName: string;
+  game: string;
+  startDate: string;
+  status: string;
+  // Add other tournament registration properties as needed
+  [key: string]: any;
+}
+
 // Dashboard page combining profile, account settings, and member dashboard
 export default function DashboardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('profile');
-  const [tournamentHistory, setTournamentHistory] = useState([]);
-  const [profile, setProfile] = useState(null);
+  const [tournamentHistory, setTournamentHistory] = useState<TournamentRegistration[]>([]);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [history, setHistory] = useState([]);
+  const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<TournamentRegistration[]>([]);
 
   // Load profile data
   useEffect(() => {
@@ -26,10 +47,10 @@ export default function DashboardPage() {
         setLoading(true);
         const response = await axios.get('/api/profile');
         setProfile(response.data.profile);
-      } catch (err) {
+      } catch (err: any) {
         console.error('Error fetching profile:', err);
         
-        if (err.response?.status === 404 && err.response?.data?.needsSetup) {
+        if (err?.response?.status === 404 && err?.response?.data?.needsSetup) {
           // Redirect to profile setup if needed
           router.push('/profile/setup');
           return;
@@ -55,7 +76,7 @@ export default function DashboardPage() {
           console.warn('No tournament history data found');
           setTournamentHistory([]);
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error('Error fetching tournament history:', err);
         setTournamentHistory([]);
       } finally {
@@ -716,7 +737,7 @@ export default function DashboardPage() {
             
             {profile.achievements && profile.achievements.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {profile.achievements.map((achievement, index) => (
+                {profile.achievements.map((achievement: any, index: number) => (
                   <div key={index} className="bg-gray-700 rounded-lg p-4 flex items-start">
                     <div className="rounded-full bg-orange-500/20 p-3 mr-4">
                       <svg className="h-6 w-6 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">

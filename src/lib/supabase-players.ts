@@ -55,6 +55,13 @@ export async function getPlayers({
   sortOrder = 'desc',
   limit = 20,
   page = 1
+}: {
+  mainGame?: string | null;
+  username?: string | null;
+  sortBy?: string;
+  sortOrder?: string;
+  limit?: number;
+  page?: number;
 } = {}) {
   try {
     let query = supabase

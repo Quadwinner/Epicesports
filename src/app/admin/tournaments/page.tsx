@@ -6,14 +6,29 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 
+interface Tournament {
+  id: number;
+  name: string;
+  game: string;
+  startDate: string;
+  endDate: string;
+  registrationDeadline: string;
+  prizePool: string;
+  entryFee: string;
+  maxTeams: number;
+  teamsRegistered: number;
+  status: string;
+  winner?: string;
+}
+
 export default function TournamentManagement() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const [tournaments, setTournaments] = useState([]);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
-  const [selectedTournament, setSelectedTournament] = useState(null);
+  const [selectedTournament, setSelectedTournament] = useState<Tournament | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     game: 'valorant',
@@ -105,17 +120,18 @@ export default function TournamentManagement() {
     );
   }
 
-  const handleInputChange = (e) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleCreateTournament = (e) => {
+  const handleCreateTournament = (e: React.FormEvent) => {
     e.preventDefault();
     // In a real app, you would call an API to create the tournament
-    const newTournament = {
+    const newTournament: Tournament = {
       id: tournaments.length + 1,
       ...formData,
+      maxTeams: parseInt(formData.maxTeams),
       teamsRegistered: 0,
       status: 'upcoming',
     };
@@ -135,7 +151,7 @@ export default function TournamentManagement() {
     });
   };
 
-  const handleSendInvites = (e) => {
+  const handleSendInvites = (e: React.FormEvent) => {
     e.preventDefault();
     // In a real app, you would call an API to send invitations
     alert(`Invitations would be sent to: ${inviteEmails}`);
@@ -144,7 +160,7 @@ export default function TournamentManagement() {
     setSelectedTournament(null);
   };
 
-  const openInviteModal = (tournament) => {
+  const openInviteModal = (tournament: Tournament) => {
     setSelectedTournament(tournament);
     setShowInviteModal(true);
   };

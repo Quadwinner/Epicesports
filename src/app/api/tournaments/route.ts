@@ -55,9 +55,9 @@ export async function GET(req: NextRequest) {
     
     // Get tournaments from Supabase
     const tournaments = await getTournaments({
-      game,
-      status,
-      teamSize,
+      game: game as string | null,
+      status: status as string | null,
+      teamSize: teamSize as string | null,
       sortBy,
       featured
     });
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
     }
     
     return NextResponse.json({ tournaments });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error fetching tournaments:', error);
     
     // Return fallback data with a 200 status to avoid breaking the client
@@ -100,11 +100,11 @@ export async function POST(req: NextRequest) {
       { message: 'Tournament created successfully', tournament },
       { status: 201 }
     );
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error creating tournament:', error);
     
     // Handle Supabase specific errors
-    if (error.code === '23505') { // Unique constraint error
+    if (error?.code === '23505') { // Unique constraint error
       return NextResponse.json(
         { 
           error: 'A tournament with this name already exists', 
@@ -114,11 +114,11 @@ export async function POST(req: NextRequest) {
       );
     }
     
-    if (error.code === '23502') { // Not null violation
+    if (error?.code === '23502') { // Not null violation
       return NextResponse.json(
         { 
           error: 'Missing required fields', 
-          details: error.message
+          details: error?.message
         },
         { status: 400 }
       );
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { 
         error: 'Failed to create tournament. Please try again later.',
-        details: error.message || 'Unknown error occurred'
+        details: error?.message || 'Unknown error occurred'
       },
       { status: 500 }
     );

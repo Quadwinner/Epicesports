@@ -131,27 +131,7 @@ export async function getCurrentUser(): Promise<User | null> {
   }
 }
 
-/**
- * Get user profile by ID
- */
-export async function getUserProfileById(userId: string) {
-  try {
-    const { data, error } = await supabase
-      .from(usersTable)
-      .select('*')
-      .eq('id', userId)
-      .single();
-
-    if (error) {
-      throw error;
-    }
-
-    return data;
-  } catch (error) {
-    console.error('Error in getUserProfileById:', error);
-    return null;
-  }
-}
+// getUserProfileById removed to avoid conflict with main supabase.ts export
 
 /**
  * Update user profile

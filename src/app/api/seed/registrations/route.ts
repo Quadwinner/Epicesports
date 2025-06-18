@@ -63,7 +63,7 @@ const generateSampleRegistrations = (tournamentId: string, userId: string = 'dem
 export async function GET(req: NextRequest) {
   try {
     // First check if we have tournaments
-    const { tournaments } = await getTournaments({ limit: 2 });
+    const tournaments = await getTournaments({ limit: 2 });
     
     if (!tournaments || tournaments.length === 0) {
       return NextResponse.json({

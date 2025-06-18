@@ -126,8 +126,8 @@ export async function GET(req: NextRequest) {
     const username = searchParams.get('username');
     
     const result = await getPlayers({
-      mainGame: game || null,
-      username: username || null,
+      mainGame: game as string | null,
+      username: username as string | null,
       sortBy: 'winRate',
       sortOrder: 'desc',
       page,

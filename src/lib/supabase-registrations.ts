@@ -1,6 +1,5 @@
 import { supabase, supabaseAdmin } from './supabase';
 import crypto from 'crypto';
-import { ObjectId } from 'mongodb';
 
 const registrationsTable = 'tournament_registrations';
 
@@ -321,94 +320,6 @@ export async function createRegistration(registrationData: any) {
       } else {
         console.log('Registration is pending payment confirmation - team count not incremented');
       }
-      
-      // Also save to MongoDB to ensure data is available in both systems
-      try {
-        const { connectToDatabase } = await import('@/lib/mongodb');
-        const { db } = await connectToDatabase();
-        
-        // Prepare data for MongoDB
-        const mongoData: any = {
-          tournamentId: registrationData.tournamentId,
-          userId: registrationData.userId,
-          playerId: playerId,
-          teamName: registrationData.teamName,
-          teamMembers: registrationData.teamMembers || [],
-          captain: registrationData.captain || null,
-          contactInfo: registrationData.contactInfo || null,
-          status: registrationData.status || 'registered',
-          paymentStatus: registrationData.paymentStatus || 'pending',
-          created_at: new Date(),
-          updated_at: new Date()
-          // Tournament data will be added below if available
-        };
-        
-        // Try to get tournament data to embed (to make lookup easier later)
-        try {
-          // Get tournament from Supabase
-          const { data: tournament } = await supabase
-            .from('tournaments')
-            .select('*')
-            .eq('id', registrationData.tournamentId)
-            .single();
-          
-          if (tournament) {
-            // Add tournament data to registration
-            mongoData.tournament = {
-              id: tournament.id,
-              name: tournament.name,
-              game: tournament.game,
-              startDate: tournament.start_date || tournament.startDate,
-              endDate: tournament.end_date || tournament.endDate,
-              status: tournament.status || 'upcoming'
-            };
-          }
-        } catch (tournamentError) {
-          console.error('Error getting tournament data for MongoDB:', tournamentError);
-        }
-        
-        // Insert into MongoDB collection
-        await db.collection('tournament_registrations').insertOne(mongoData);
-        console.log('Successfully saved registration to MongoDB');
-        
-        // Also update the tournament counter in MongoDB if applicable
-        try {
-          // Check if tournament exists in MongoDB
-          if (/^[0-9a-fA-F]{24}$/.test(registrationData.tournamentId)) {
-            // It's a MongoDB ObjectId format
-            const tournament = await db.collection('tournaments').findOne({ 
-              $or: [
-                { _id: new ObjectId(registrationData.tournamentId) },
-                { id: registrationData.tournamentId }
-              ]
-            });
-            
-            if (tournament) {
-              // Update the counter
-              await db.collection('tournaments').updateOne(
-                { _id: tournament._id },
-                { $inc: { currentTeams: 1 } }
-              );
-              console.log('Successfully updated tournament team count in MongoDB');
-            }
-          } else {
-            // It's a UUID format, try to find by id field
-            const tournament = await db.collection('tournaments').findOne({ id: registrationData.tournamentId });
-            if (tournament) {
-              await db.collection('tournaments').updateOne(
-                { id: registrationData.tournamentId },
-                { $inc: { currentTeams: 1 } }
-              );
-              console.log('Successfully updated tournament team count in MongoDB');
-            }
-          }
-        } catch (mongoUpdateError) {
-          console.error('Failed to update tournament team count in MongoDB:', mongoUpdateError);
-        }
-      } catch (mongoError) {
-        console.error('Failed to save registration to MongoDB:', mongoError);
-        // Don't throw error, as we've already saved to Supabase
-    }
     
     return data && data.length > 0 ? convertToCamelCase(data[0]) : null;
     } catch (error) {

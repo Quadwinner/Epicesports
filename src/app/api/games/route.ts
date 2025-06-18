@@ -175,12 +175,12 @@ export async function POST(req: NextRequest) {
       message: 'Game created successfully', 
       game: data?.[0] 
     }, { status: 201 });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error in Games API POST route:', error);
     
     return NextResponse.json({ 
       error: 'Failed to create game. Please try again later.',
-      details: error.message || 'Unknown error'
+      details: error?.message || 'Unknown error'
     }, { status: 500 });
   }
 }
