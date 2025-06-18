@@ -79,6 +79,15 @@ export async function POST(req: NextRequest) {
       
       if (authError) {
         console.error('Error creating user in Supabase Auth:', authError);
+        
+        // Handle specific error cases
+        if (authError.message?.includes('already been registered') || authError.status === 422) {
+          return NextResponse.json(
+            { error: 'An account with this email already exists' },
+            { status: 409 }
+          );
+        }
+        
         return NextResponse.json(
           { error: `Failed to create user: ${authError.message}` },
           { status: 500 }

@@ -109,7 +109,14 @@ export default function RegisterPage() {
       console.error('Registration error:', error);
       
       if (error.response?.status === 409) {
-        setSubmitError('An account with this email already exists.');
+        const errorData = error.response?.data;
+        if (errorData?.error?.includes('email already exists') || errorData?.error?.includes('already been registered')) {
+          setSubmitError('An account with this email already exists. Please use the login page or try password reset if you forgot your password.');
+        } else if (errorData?.error?.includes('username') || errorData?.error?.includes('gamertag')) {
+          setSubmitError('This username/gamertag is already taken. Please choose a different one.');
+        } else {
+          setSubmitError(errorData?.error || 'An account with this email already exists.');
+        }
       } else if (error.response?.data?.error) {
         setSubmitError(error.response.data.error);
       } else {
@@ -153,7 +160,23 @@ export default function RegisterPage() {
           
           {submitError && (
             <div className="bg-red-600/20 border border-red-400 text-white px-4 py-3 rounded mb-6">
-              {submitError}
+              <p className="mb-2">{submitError}</p>
+              {submitError.includes('email already exists') && (
+                <div className="flex flex-wrap gap-2 mt-3">
+                  <Link 
+                    href="/login" 
+                    className="inline-flex items-center px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded transition-colors"
+                  >
+                    Go to Login
+                  </Link>
+                  <Link 
+                    href="/login" 
+                    className="inline-flex items-center px-3 py-1 bg-orange-600 hover:bg-orange-700 text-white text-sm rounded transition-colors"
+                  >
+                    Try Login Instead
+                  </Link>
+                </div>
+              )}
             </div>
           )}
           
