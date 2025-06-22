@@ -6,15 +6,10 @@ import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
 import ClientOnly from "@/components/ClientOnly";
 
-// Force dynamic rendering
-export const dynamic = 'force-dynamic';
-
 export default function Home() {
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     const handleMouseMove = (e: MouseEvent) => {
       setMousePosition({ x: e.clientX, y: e.clientY });
     };
@@ -46,40 +41,31 @@ export default function Home() {
     },
   };
 
-  // Generate deterministic particle positions
-  const particles = Array.from({ length: 50 }, (_, i) => ({
-    id: i,
-    left: (i * 7.3) % 100, // Deterministic positioning
-    top: (i * 11.7) % 100,
-    delay: (i * 0.1) % 2,
-    duration: 3 + (i % 3),
-  }));
-
   return (
     <div className="bg-dark-950 text-white overflow-hidden">
       {/* Animated Background */}
       <div className="fixed inset-0 z-0">
         <div className="absolute inset-0 bg-gradient-to-br from-dark-900 via-dark-950 to-black"></div>
         
-        {/* Client-only dynamic background effects */}
+        {/* Dynamic effects - client only */}
         <ClientOnly>
           <div className="absolute inset-0 opacity-30">
-            {particles.map((particle) => (
+            {Array.from({ length: 50 }, (_, i) => (
               <motion.div
-                key={particle.id}
+                key={i}
                 className="absolute w-1 h-1 bg-neon-blue rounded-full"
                 style={{
-                  left: `${particle.left}%`,
-                  top: `${particle.top}%`,
+                  left: `${(i * 7.3) % 100}%`,
+                  top: `${(i * 11.7) % 100}%`,
                 }}
                 animate={{
                   scale: [0, 1, 0],
                   opacity: [0, 1, 0],
                 }}
                 transition={{
-                  duration: particle.duration,
+                  duration: 3 + (i % 3),
                   repeat: Infinity,
-                  delay: particle.delay,
+                  delay: (i * 0.1) % 2,
                 }}
               />
             ))}
@@ -119,11 +105,11 @@ export default function Home() {
             className="max-w-5xl mx-auto"
           >
             <motion.div variants={itemVariants} className="mb-8">
-              <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold font-gaming text-gradient leading-tight mb-6">
+              <h1 className="hero-title mb-6">
                 <span className="block">Welcome to the</span>
                 <span className="block text-gradient">Future of Gaming</span>
               </h1>
-              <p className="text-lg md:text-xl lg:text-2xl text-gray-300 mb-8 max-w-3xl mx-auto leading-relaxed">
+              <p className="text-xl md:text-2xl text-gray-300 mb-8 max-w-3xl mx-auto leading-relaxed">
                 Join India&apos;s premier esports platform where champions are born, 
                 communities thrive, and gaming dreams become reality.
               </p>
@@ -131,13 +117,13 @@ export default function Home() {
 
             <motion.div 
               variants={itemVariants}
-              className="flex flex-col sm:flex-row gap-4 sm:gap-6 justify-center items-center mb-12"
+              className="flex flex-col sm:flex-row gap-6 justify-center items-center mb-12"
             >
-              <Link href="/tournaments" className="btn-gaming text-base sm:text-lg px-6 sm:px-8 py-3 sm:py-4 w-full sm:w-auto">
+              <Link href="/tournaments" className="btn-gaming text-lg px-8 py-4">
                 <span className="mr-2">🏆</span>
                 Join Tournaments
               </Link>
-              <Link href="/register" className="btn-gaming-outline text-base sm:text-lg px-6 sm:px-8 py-3 sm:py-4 w-full sm:w-auto">
+              <Link href="/register" className="btn-gaming-outline text-lg px-8 py-4">
                 <span className="mr-2">🚀</span>
                 Start Your Journey
               </Link>
@@ -145,7 +131,7 @@ export default function Home() {
 
             <motion.div 
               variants={itemVariants}
-              className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 max-w-4xl mx-auto"
+              className="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto"
             >
               {[
                 { number: "10K+", label: "Active Players" },
@@ -155,14 +141,14 @@ export default function Home() {
               ].map((stat, index) => (
                 <motion.div
                   key={index}
-                  className="glass-effect rounded-xl p-4 sm:p-6 text-center border border-neon-blue/20"
+                  className="glass-effect rounded-xl p-6 text-center border border-neon-blue/20"
                   whileHover={{ scale: 1.05, borderColor: "rgba(0, 245, 255, 0.5)" }}
                   transition={{ type: "spring", stiffness: 300 }}
                 >
-                  <div className="text-xl sm:text-2xl md:text-3xl font-bold text-gradient mb-2">
+                  <div className="text-2xl md:text-3xl font-bold text-gradient mb-2">
                     {stat.number}
                   </div>
-                  <div className="text-gray-400 text-xs sm:text-sm">{stat.label}</div>
+                  <div className="text-gray-400 text-sm">{stat.label}</div>
                 </motion.div>
               ))}
             </motion.div>
@@ -170,36 +156,34 @@ export default function Home() {
         </div>
 
         {/* Scroll indicator */}
-        <ClientOnly>
-          <motion.div
-            className="absolute bottom-8 left-1/2 transform -translate-x-1/2"
-            animate={{ y: [0, 10, 0] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          >
-            <div className="w-6 h-10 border-2 border-neon-blue rounded-full flex justify-center">
-              <motion.div
-                className="w-1 h-3 bg-neon-blue rounded-full mt-2"
-                animate={{ y: [0, 12, 0] }}
-                transition={{ duration: 2, repeat: Infinity }}
-              />
-            </div>
-          </motion.div>
-        </ClientOnly>
+        <motion.div
+          className="absolute bottom-8 left-1/2 transform -translate-x-1/2"
+          animate={{ y: [0, 10, 0] }}
+          transition={{ duration: 2, repeat: Infinity }}
+        >
+          <div className="w-6 h-10 border-2 border-neon-blue rounded-full flex justify-center">
+            <motion.div
+              className="w-1 h-3 bg-neon-blue rounded-full mt-2"
+              animate={{ y: [0, 12, 0] }}
+              transition={{ duration: 2, repeat: Infinity }}
+            />
+          </div>
+        </motion.div>
       </section>
 
       {/* Featured Games Section */}
-      <section className="py-16 sm:py-20 relative z-10">
+      <section className="py-20 relative z-10">
         <div className="container mx-auto px-4">
           <motion.div 
-            className="text-center mb-12 sm:mb-16"
-            initial={{ opacity: 0, y: 20 }}
+            className="text-center mb-16"
+            initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
           >
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold font-gaming text-white mb-6">Featured Games</h2>
-            <p className="text-gray-400 max-w-2xl mx-auto text-base sm:text-lg">
-              Compete in the most popular esports titles and climb the ranks
+            <h2 className="section-title">Featured Games</h2>
+            <p className="text-gray-400 max-w-2xl mx-auto text-lg">
+              Compete in the most popular esports titles and showcase your skills
             </p>
           </motion.div>
 
@@ -298,7 +282,7 @@ export default function Home() {
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
           >
-            <h2 className="text-3xl md:text-4xl font-bold font-gaming text-white mb-6">Why Choose EpicEsports?</h2>
+            <h2 className="section-title">Why Choose EpicEsports?</h2>
             <p className="text-gray-400 max-w-2xl mx-auto text-lg">
               Experience the ultimate gaming platform with cutting-edge features
             </p>
