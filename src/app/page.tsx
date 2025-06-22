@@ -7,9 +7,12 @@ import { useState, useEffect } from "react";
 import ClientOnly from "@/components/ClientOnly";
 
 export default function Home() {
+  const [mounted, setMounted] = useState(false);
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
+    setMounted(true);
+    
     const handleMouseMove = (e: MouseEvent) => {
       setMousePosition({ x: e.clientX, y: e.clientY });
     };
@@ -17,6 +20,15 @@ export default function Home() {
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, []);
+
+  // Prevent server-side rendering to avoid hydration mismatches
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-dark-950 flex items-center justify-center">
+        <div className="animate-pulse text-neon-blue text-xl">Loading...</div>
+      </div>
+    );
+  }
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -188,86 +200,215 @@ export default function Home() {
           </motion.div>
 
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {[
-              {
-                name: "Valorant",
-                image: "/images/valorant.jpg",
-                players: "2.5M+",
-                tournaments: "150+",
-                href: "/games?filter=valorant"
-              },
-              {
-                name: "BGMI",
-                image: "/images/bgmi.jpg",
-                players: "5M+",
-                tournaments: "200+",
-                href: "/games?filter=bgmi"
-              },
-              {
-                name: "CS:GO",
-                image: "/images/csgo.jpg",
-                players: "1.8M+",
-                tournaments: "120+",
-                href: "/games?filter=csgo"
-              },
-              {
-                name: "Free Fire",
-                image: "/images/free-fire.jpg",
-                players: "8M+",
-                tournaments: "300+",
-                href: "/games?filter=freefire"
-              },
-              {
-                name: "FIFA",
-                image: "/images/fifa.jpg",
-                players: "900K+",
-                tournaments: "80+",
-                href: "/games?filter=fifa"
-              },
-              {
-                name: "COD Mobile",
-                image: "/images/cod-mobile.jpg",
-                players: "3M+",
-                tournaments: "180+",
-                href: "/games?filter=codmobile"
-              }
-            ].map((game, index) => (
-              <motion.div
-                key={game.name}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1, duration: 0.6 }}
-                whileHover={{ scale: 1.05 }}
-                className="group"
-              >
-                <Link href={game.href} className="block">
-                  <div className="relative overflow-hidden rounded-xl bg-gaming-card transition-all duration-300 group-hover:shadow-gaming">
-                    <div className="relative h-40 w-full">
-                      <Image
-                        src={game.image}
-                        alt={game.name}
-                        fill
-                        style={{ objectFit: "cover" }}
-                        className="transition-transform duration-300 group-hover:scale-110"
-                        sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
-                    </div>
-                    
-                    <div className="p-4">
-                      <h3 className="font-bold text-lg text-white mb-2 group-hover:text-neon-blue transition-colors">
-                        {game.name}
-                      </h3>
-                      <div className="flex justify-between text-sm text-gray-400">
-                        <span>{game.players} Players</span>
-                        <span>{game.tournaments} Tournaments</span>
-                      </div>
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0 * 0.1, duration: 0.6 }}
+              whileHover={{ scale: 1.05 }}
+              className="group"
+            >
+              <Link href="/games?filter=valorant" className="block">
+                <div className="relative overflow-hidden rounded-xl bg-gaming-card transition-all duration-300 group-hover:shadow-gaming">
+                  <div className="relative h-40 w-full">
+                    <Image
+                      src="/images/valorant.jpg"
+                      alt="Valorant"
+                      fill
+                      style={{ objectFit: "cover" }}
+                      className="transition-transform duration-300 group-hover:scale-110"
+                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                  </div>
+                  
+                  <div className="p-4">
+                    <h3 className="font-bold text-lg text-white mb-2 group-hover:text-neon-blue transition-colors">
+                      Valorant
+                    </h3>
+                    <div className="flex justify-between text-sm text-gray-400">
+                      <span>2.5M+ Players</span>
+                      <span>150+ Tournaments</span>
                     </div>
                   </div>
-                </Link>
-              </motion.div>
-            ))}
+                </div>
+              </Link>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 1 * 0.1, duration: 0.6 }}
+              whileHover={{ scale: 1.05 }}
+              className="group"
+            >
+              <Link href="/games?filter=bgmi" className="block">
+                <div className="relative overflow-hidden rounded-xl bg-gaming-card transition-all duration-300 group-hover:shadow-gaming">
+                  <div className="relative h-40 w-full">
+                    <Image
+                      src="/images/bgmi.jpg"
+                      alt="BGMI"
+                      fill
+                      style={{ objectFit: "cover" }}
+                      className="transition-transform duration-300 group-hover:scale-110"
+                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                  </div>
+                  
+                  <div className="p-4">
+                    <h3 className="font-bold text-lg text-white mb-2 group-hover:text-neon-blue transition-colors">
+                      BGMI
+                    </h3>
+                    <div className="flex justify-between text-sm text-gray-400">
+                      <span>5M+ Players</span>
+                      <span>200+ Tournaments</span>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 2 * 0.1, duration: 0.6 }}
+              whileHover={{ scale: 1.05 }}
+              className="group"
+            >
+              <Link href="/games?filter=csgo" className="block">
+                <div className="relative overflow-hidden rounded-xl bg-gaming-card transition-all duration-300 group-hover:shadow-gaming">
+                  <div className="relative h-40 w-full">
+                    <Image
+                      src="/images/csgo.jpg"
+                      alt="CS:GO"
+                      fill
+                      style={{ objectFit: "cover" }}
+                      className="transition-transform duration-300 group-hover:scale-110"
+                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                  </div>
+                  
+                  <div className="p-4">
+                    <h3 className="font-bold text-lg text-white mb-2 group-hover:text-neon-blue transition-colors">
+                      CS:GO
+                    </h3>
+                    <div className="flex justify-between text-sm text-gray-400">
+                      <span>1.8M+ Players</span>
+                      <span>120+ Tournaments</span>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 3 * 0.1, duration: 0.6 }}
+              whileHover={{ scale: 1.05 }}
+              className="group"
+            >
+              <Link href="/games?filter=freefire" className="block">
+                <div className="relative overflow-hidden rounded-xl bg-gaming-card transition-all duration-300 group-hover:shadow-gaming">
+                  <div className="relative h-40 w-full">
+                    <Image
+                      src="/images/free-fire.jpg"
+                      alt="Free Fire"
+                      fill
+                      style={{ objectFit: "cover" }}
+                      className="transition-transform duration-300 group-hover:scale-110"
+                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                  </div>
+                  
+                  <div className="p-4">
+                    <h3 className="font-bold text-lg text-white mb-2 group-hover:text-neon-blue transition-colors">
+                      Free Fire
+                    </h3>
+                    <div className="flex justify-between text-sm text-gray-400">
+                      <span>8M+ Players</span>
+                      <span>300+ Tournaments</span>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 4 * 0.1, duration: 0.6 }}
+              whileHover={{ scale: 1.05 }}
+              className="group"
+            >
+              <Link href="/games?filter=fifa" className="block">
+                <div className="relative overflow-hidden rounded-xl bg-gaming-card transition-all duration-300 group-hover:shadow-gaming">
+                  <div className="relative h-40 w-full">
+                    <Image
+                      src="/images/fifa.jpg"
+                      alt="FIFA"
+                      fill
+                      style={{ objectFit: "cover" }}
+                      className="transition-transform duration-300 group-hover:scale-110"
+                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                  </div>
+                  
+                  <div className="p-4">
+                    <h3 className="font-bold text-lg text-white mb-2 group-hover:text-neon-blue transition-colors">
+                      FIFA
+                    </h3>
+                    <div className="flex justify-between text-sm text-gray-400">
+                      <span>900K+ Players</span>
+                      <span>80+ Tournaments</span>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 5 * 0.1, duration: 0.6 }}
+              whileHover={{ scale: 1.05 }}
+              className="group"
+            >
+              <Link href="/games?filter=codmobile" className="block">
+                <div className="relative overflow-hidden rounded-xl bg-gaming-card transition-all duration-300 group-hover:shadow-gaming">
+                  <div className="relative h-40 w-full">
+                    <Image
+                      src="/images/cod-mobile.jpg"
+                      alt="COD Mobile"
+                      fill
+                      style={{ objectFit: "cover" }}
+                      className="transition-transform duration-300 group-hover:scale-110"
+                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                  </div>
+                  
+                  <div className="p-4">
+                    <h3 className="font-bold text-lg text-white mb-2 group-hover:text-neon-blue transition-colors">
+                      COD Mobile
+                    </h3>
+                    <div className="flex justify-between text-sm text-gray-400">
+                      <span>3M+ Players</span>
+                      <span>180+ Tournaments</span>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            </motion.div>
           </div>
         </div>
       </section>
