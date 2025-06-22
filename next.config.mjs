@@ -29,8 +29,8 @@ const nextConfig = {
     removeConsole: process.env.NODE_ENV === 'production',
   },
   
-  // Force server-side rendering
-  output: 'standalone',
+  // Remove standalone output for Vercel deployment
+  // output: 'standalone',
   
   // Custom webpack config to handle problematic imports
   webpack: (config, { isServer, dev }) => {
