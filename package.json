@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev ",
     "build": "next build --no-lint",
+    "build:vercel": "next build",
     "build:with-lint": "NODE_ENV=production next build",
     "build:safe": "next build --no-lint",
     "start": "next start",
