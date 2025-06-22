@@ -1,18 +1,49 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Remove eslint and typescript ignore flags for production safety
-  // Force dynamic rendering for all pages
-  experimental: {
-    // Disable static optimization completely
+  // Image optimization settings
+  images: {
+    domains: ['localhost'],
+    formats: ['image/avif', 'image/webp'],
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    minimumCacheTTL: 60,
   },
+  
+  // Compress assets
+  compress: true,
+  
+  // Remove powered by header
+  poweredByHeader: false,
+  
+  // Generate ETags for caching
+  generateEtags: true,
+  
+  // Experimental features
+  experimental: {
+    optimizeCss: true,
+  },
+  
+  // Compiler options
+  compiler: {
+    // Remove console logs in production
+    removeConsole: process.env.NODE_ENV === 'production',
+  },
+  
   // Force server-side rendering
   output: 'standalone',
+  
   // Custom webpack config to handle problematic imports
   webpack: (config, { isServer, dev }) => {
-    // Disable static optimization in webpack
-    config.optimization = config.optimization || {};
-    config.optimization.usedExports = false;
-    config.optimization.sideEffects = false;
+    // Fix optimization settings without conflicting options
+    if (!config.optimization) {
+      config.optimization = {};
+    }
+    
+    // Only set these in production builds
+    if (!dev) {
+      config.optimization.usedExports = true;
+      config.optimization.sideEffects = false;
+    }
     
     if (!isServer) {
       // Don't resolve 'fs' module on the client to prevent this error on build
@@ -29,6 +60,51 @@ const nextConfig = {
     }
     
     return config;
+  },
+  
+  // Headers for better caching and performance
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'X-DNS-Prefetch-Control',
+            value: 'on'
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff'
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN'
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'origin-when-cross-origin'
+          },
+        ],
+      },
+      {
+        source: '/images/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
+        source: '/_next/static/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+    ];
   },
 };
 
