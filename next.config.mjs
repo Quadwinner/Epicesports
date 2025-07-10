@@ -18,9 +18,9 @@ const nextConfig = {
   // Generate ETags for caching
   generateEtags: true,
   
-  // Experimental features
+  // Experimental features - disable optimizeCss for Vercel deployment
   experimental: {
-    optimizeCss: true,
+    // optimizeCss: true, // Disabled due to missing critters dependency on Vercel
   },
   
   // Compiler options
