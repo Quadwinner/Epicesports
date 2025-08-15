@@ -6,7 +6,7 @@ const nextConfig = {
   },
   // Add public environment variables as fallback
   env: {
-    NEXT_PUBLIC_RAZORPAY_KEY_ID: 'rzp_test_eNk8In2rHg21t5',
+    NEXT_PUBLIC_RAZORPAY_KEY_ID: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
   },
   // Image optimization settings
   images: {

@@ -41,10 +41,8 @@ const transformToSnakeCase = (obj: Record<string, any>): Record<string, any> => 
   
   const result: Record<string, any> = {};
   for (const [key, value] of Object.entries(obj)) {
-    // Skip transformation for JSON fields like organizer, prizes, schedule
-    if (['organizer', 'prizes', 'schedule'].includes(key)) {
-      result[camelToSnake(key)] = value;
-    } else if (typeof value === 'object' && value !== null) {
+    // Transform all fields to snake_case, including organizer-related fields
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
       result[camelToSnake(key)] = transformToSnakeCase(value);
     } else {
       result[camelToSnake(key)] = value;

@@ -127,7 +127,7 @@ export default function TournamentRegistrationForm({
               currency: 'INR',
               receipt: `receipt_${Date.now()}`
             },
-            key_id: 'rzp_test_eNk8In2rHg21t5',
+            key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
             isMock: false
           };
           
@@ -159,7 +159,7 @@ export default function TournamentRegistrationForm({
                 currency: 'INR',
                 receipt: `receipt_${Date.now()}`
               },
-              key_id: 'rzp_test_eNk8In2rHg21t5',
+              key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
               isMock: false
             };
             
@@ -185,7 +185,7 @@ export default function TournamentRegistrationForm({
                 currency: 'INR',
                 receipt: `receipt_${Date.now()}`
               },
-              key_id: 'rzp_test_eNk8In2rHg21t5',
+              key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
               isMock: false
             };
           }
@@ -205,7 +205,7 @@ export default function TournamentRegistrationForm({
         console.log('  Razorpay should show: ₹' + (orderResult.order.amount / 100));
         
         // Check if key_id is present in the response, use fallback if missing
-        const razorpayKeyId = orderResult.key_id || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_eNk8In2rHg21t5';
+        const razorpayKeyId = orderResult.key_id || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock';
         
         if (!razorpayKeyId || razorpayKeyId === 'rzp_test_mock') {
           throw new Error('Payment gateway key is missing. Please check server configuration.');
