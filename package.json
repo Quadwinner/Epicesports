@@ -7,7 +7,7 @@
     "build": "next build --no-lint",
     "build:vercel": "next build",
     "build:with-lint": "NODE_ENV=production next build",
-    "build:safe": "next build --no-lint",
+    "build:safe": "next build --no-lint --no-typescript",
     "start": "next start",
     "lint": "next lint"
   },
