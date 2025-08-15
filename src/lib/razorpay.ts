@@ -6,6 +6,14 @@ const hasRazorpayCredentials = !!(
   process.env.RAZORPAY_KEY_SECRET
 );
 
+// Log environment info (without exposing secrets)
+console.log('Razorpay configuration:', {
+  hasKeyId: !!process.env.RAZORPAY_KEY_ID,
+  hasKeySecret: !!process.env.RAZORPAY_KEY_SECRET,
+  keyIdPrefix: process.env.RAZORPAY_KEY_ID?.substring(0, 8),
+  nodeEnv: process.env.NODE_ENV,
+});
+
 // Razorpay instance configuration
 export const razorpay = hasRazorpayCredentials ? new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID!,

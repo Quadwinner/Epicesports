@@ -13,6 +13,10 @@ const createOrderSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     console.log('=== Payment Order Creation Request ===');
+    console.log('Environment:', process.env.NODE_ENV);
+    console.log('Has Razorpay Key ID:', !!process.env.RAZORPAY_KEY_ID);
+    console.log('Has Razorpay Key Secret:', !!process.env.RAZORPAY_KEY_SECRET);
+    console.log('Public Key ID:', process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.substring(0, 8));
     
     // Check authentication with more detailed logging
     const session = await getServerSession();
