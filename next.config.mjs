@@ -4,6 +4,10 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  // Add public environment variables as fallback
+  env: {
+    NEXT_PUBLIC_RAZORPAY_KEY_ID: 'rzp_test_eNk8In2rHg21t5',
+  },
   // Image optimization settings
   images: {
     domains: ['localhost'],
