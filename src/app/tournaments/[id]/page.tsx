@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useParams, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import axios from 'axios';
-import TournamentRegistrationForm from '@/components/TournamentRegistrationForm';
+import TournamentRegistrationFormSimple from '@/components/TournamentRegistrationFormSimple';
 
 // Tournament type definition
 type Tournament = {
@@ -634,7 +634,7 @@ export default function TournamentDetailsPage() {
       {/* Registration Form Modal */}
       <AnimatePresence>
         {showRegistrationForm && tournament && (
-          <TournamentRegistrationForm 
+          <TournamentRegistrationFormSimple 
             tournament={tournament}
             onCancel={() => setShowRegistrationForm(false)}
             onSuccess={handleRegistrationSuccess}
