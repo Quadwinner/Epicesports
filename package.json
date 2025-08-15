@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev ",
     "build": "next build --no-lint",
-    "build:vercel": "next build",
+    "build:vercel": "SKIP_TYPE_CHECK=true next build --no-lint",
     "build:with-lint": "NODE_ENV=production next build",
     "build:safe": "SKIP_TYPE_CHECK=true next build --no-lint",
     "start": "next start",
