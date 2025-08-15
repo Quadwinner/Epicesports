@@ -7,7 +7,7 @@ const nextConfig = {
   // Add public environment variables as fallback
   env: {
     NEXT_PUBLIC_RAZORPAY_KEY_ID: process.env.NODE_ENV === 'production' 
-      ? process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID 
+      ? (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '').trim()
       : 'rzp_test_eNk8In2rHg21t5',
   },
   
@@ -31,7 +31,7 @@ const nextConfig = {
           },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com"), web-share=()',
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com"), web-share=(), otp-credentials=()',
           },
         ],
       },

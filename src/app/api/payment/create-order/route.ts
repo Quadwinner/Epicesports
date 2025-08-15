@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           success: true,
           order: fallbackOrder,
-          razorpay_key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+          key_id: (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock').trim(),
           fallback: true,
           message: 'Payment gateway temporarily unavailable. Your registration is confirmed and you can pay later.',
         });
@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
         currency: orderResult.order.currency,
         receipt: orderResult.order.receipt,
       },
-      key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
+      key_id: (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock').trim(),
       isMock: orderResult.isMock || false,
     });
 

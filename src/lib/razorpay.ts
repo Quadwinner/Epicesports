@@ -1,23 +1,24 @@
 import Razorpay from 'razorpay';
 
 // Check if Razorpay credentials are available
-const hasRazorpayCredentials = !!(
-  process.env.RAZORPAY_KEY_ID && 
-  process.env.RAZORPAY_KEY_SECRET
-);
+const razorpayKeyId = process.env.RAZORPAY_KEY_ID?.trim();
+const razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
+
+const hasRazorpayCredentials = !!(razorpayKeyId && razorpayKeySecret);
 
 // Log environment info (without exposing secrets)
 console.log('Razorpay configuration:', {
-  hasKeyId: !!process.env.RAZORPAY_KEY_ID,
-  hasKeySecret: !!process.env.RAZORPAY_KEY_SECRET,
-  keyIdPrefix: process.env.RAZORPAY_KEY_ID?.substring(0, 8),
+  hasKeyId: !!razorpayKeyId,
+  hasKeySecret: !!razorpayKeySecret,
+  keyIdPrefix: razorpayKeyId?.substring(0, 8),
+  keyIdLength: razorpayKeyId?.length,
   nodeEnv: process.env.NODE_ENV,
 });
 
 // Razorpay instance configuration
 export const razorpay = hasRazorpayCredentials ? new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID!,
-  key_secret: process.env.RAZORPAY_KEY_SECRET!,
+  key_id: razorpayKeyId!,
+  key_secret: razorpayKeySecret!,
 }) : null;
 
 // Payment order creation
