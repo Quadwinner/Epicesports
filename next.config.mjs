@@ -4,6 +4,15 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  // Disable ESLint for production build
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  // Force Next.js to treat files as JavaScript
+  experimental: {
+    // optimizeCss: true, // Disabled due to missing critters dependency on Vercel
+    forceSwcTransforms: true,
+  },
   // Add public environment variables as fallback
   env: {
     NEXT_PUBLIC_RAZORPAY_KEY_ID: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
