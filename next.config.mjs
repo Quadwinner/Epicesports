@@ -2,7 +2,7 @@
 const nextConfig = {
   // Disable type checking for production build
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: process.env.SKIP_TYPE_CHECK === 'true' || process.env.NODE_ENV === 'production',
   },
   // Disable ESLint for production build
   eslint: {
