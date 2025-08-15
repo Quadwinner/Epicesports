@@ -139,6 +139,10 @@ export default function Home() {
                 <span className="mr-2">🚀</span>
                 Start Your Journey
               </Link>
+              <Link href="/payment-demo" className="btn-secondary text-lg px-8 py-4 bg-gradient-to-r from-neon-purple to-neon-pink hover:from-neon-purple/80 hover:to-neon-pink/80 text-white font-semibold rounded-xl transition-all duration-300">
+                <span className="mr-2">💳</span>
+                Payment Demo
+              </Link>
             </motion.div>
 
             <motion.div 

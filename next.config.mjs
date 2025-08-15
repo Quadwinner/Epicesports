@@ -8,7 +8,8 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_RAZORPAY_KEY_ID: process.env.NODE_ENV === 'production' 
       ? (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '').trim()
-      : 'rzp_test_eNk8In2rHg21t5',
+      : (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_R5lfNHjRUvuYl3').trim(),
+    NEXT_PUBLIC_RAZORPAY_PAYMENT_BUTTON_ID: process.env.RAZORPAY_PAYMENT_BUTTON_ID || 'pl_R5lYlQIFNwVwND',
   },
   
   // Add security headers

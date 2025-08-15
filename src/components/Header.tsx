@@ -55,6 +55,7 @@ const Header = () => {
     { href: '/events', label: 'Events', icon: '📅' },
     { href: '/community', label: 'Community', icon: '👥' },
     { href: '/leaderboard', label: 'Leaderboard', icon: '📊' },
+    { href: '/payment-demo', label: 'Payment Demo', icon: '💳' },
     { href: '/careers', label: 'Careers', icon: '💼' },
     { href: '/about', label: 'About', icon: 'ℹ️' },
   ];
