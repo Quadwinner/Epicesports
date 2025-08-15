@@ -534,22 +534,13 @@ export default function TournamentsPage() {
                     If you're interested in organizing a tournament on our platform, we'd love to hear from you. 
                     Our team will work with you to set up the perfect competitive experience.
                   </p>
-                  <div className="flex flex-wrap gap-4">
-                    <Link 
-                      href="/host-tournament"
-                      className="btn-gaming text-lg px-8 py-4"
-                    >
-                      <span className="mr-2">🚀</span>
-                      Host a Tournament
-                    </Link>
-                    <Link 
-                      href="/payment-demo"
-                      className="btn-secondary text-lg px-8 py-4 bg-gradient-to-r from-neon-purple to-neon-pink hover:from-neon-purple/80 hover:to-neon-pink/80"
-                    >
-                      <span className="mr-2">💳</span>
-                      Payment Demo
-                    </Link>
-                  </div>
+                  <Link 
+                    href="/host-tournament"
+                    className="btn-gaming text-lg px-8 py-4"
+                  >
+                    <span className="mr-2">🚀</span>
+                    Host a Tournament
+                  </Link>
                 </div>
                 <div className="lg:w-1/3 flex justify-center">
                   <div className="relative">

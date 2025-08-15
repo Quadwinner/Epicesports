@@ -14,20 +14,9 @@ export async function POST(req: NextRequest) {
   try {
     console.log('=== Payment Order Creation Request ===');
     console.log('Environment:', process.env.NODE_ENV);
-    
-    // Log Razorpay configuration (safely)
-    const razorpayKeyId = process.env.RAZORPAY_KEY_ID?.trim();
-    const publicKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.trim();
-    
-    console.log('Razorpay Config Check:', {
-      hasKeyId: !!razorpayKeyId,
-      hasKeySecret: !!process.env.RAZORPAY_KEY_SECRET,
-      keyIdPrefix: razorpayKeyId?.substring(0, 12),
-      keyIdLength: razorpayKeyId?.length,
-      publicKeyPrefix: publicKeyId?.substring(0, 12),
-      publicKeyLength: publicKeyId?.length,
-      keysMatch: razorpayKeyId === publicKeyId,
-    });
+    console.log('Has Razorpay Key ID:', !!process.env.RAZORPAY_KEY_ID);
+    console.log('Has Razorpay Key Secret:', !!process.env.RAZORPAY_KEY_SECRET);
+    console.log('Public Key ID:', process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.substring(0, 8));
     
     // Check authentication with more detailed logging
     const session = await getServerSession();
@@ -94,28 +83,12 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    console.log('Order creation result:', {
-      success: orderResult.success,
-      isMock: orderResult.isMock,
-      orderId: orderResult.order?.id,
-      error: orderResult.error
-    });
-
     if (!orderResult.success || !orderResult.order) {
       console.error('Error creating Razorpay order:', orderResult.error);
       
-      // Enhanced fallback system for various Razorpay issues
-      const shouldUseFallback = 
-        orderResult.error?.includes('401') ||
-        orderResult.error?.includes('Unauthorized') ||
-        orderResult.error?.includes('Invalid key') ||
-        orderResult.error?.includes('502') || 
-        orderResult.error?.includes('Unknown error') ||
-        !process.env.RAZORPAY_KEY_ID ||
-        !process.env.RAZORPAY_KEY_SECRET;
-      
-      if (shouldUseFallback) {
-        console.log('Using fallback payment mode due to Razorpay issues...');
+      // If Razorpay fails with a 502 error (API down), provide a fallback
+      if (orderResult.error?.includes('502') || orderResult.error?.includes('Unknown error')) {
+        console.log('Razorpay API appears to be down. Creating fallback payment order...');
         
         // Create a fallback order that allows the tournament registration to proceed
         const fallbackOrder = {
@@ -124,6 +97,7 @@ export async function POST(req: NextRequest) {
           currency: currency,
           receipt: receipt,
           status: 'created',
+          key_id: process.env.RAZORPAY_KEY_ID,
           created_at: Math.floor(Date.now() / 1000),
           notes: {
             tournamentId,
@@ -131,7 +105,7 @@ export async function POST(req: NextRequest) {
             userId: session.user.id || session.user.email || '',
             type: 'tournament_registration',
             fallback: 'true',
-            reason: orderResult.error?.includes('401') ? 'invalid_credentials' : 'razorpay_api_unavailable'
+            reason: 'razorpay_api_unavailable'
           }
         };
 
@@ -140,8 +114,7 @@ export async function POST(req: NextRequest) {
           order: fallbackOrder,
           key_id: (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock').trim(),
           fallback: true,
-          message: 'Payment gateway temporarily unavailable. Your registration is confirmed. You can complete payment later or contact support.',
-          supportMessage: 'If you need immediate assistance, please contact support with your registration details.',
+          message: 'Payment gateway temporarily unavailable. Your registration is confirmed and you can pay later.',
         });
       }
       

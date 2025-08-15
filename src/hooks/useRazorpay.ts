@@ -137,7 +137,7 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         throw new Error(orderResponse.error || 'Failed to create order');
       }
 
-      // Handle fallback payment (when Razorpay API is down or misconfigured)
+      // Handle fallback payment (when Razorpay API is down)
       if (orderResponse.fallback) {
         console.log('Using fallback payment mode:', orderResponse.message);
         
@@ -146,7 +146,6 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
           success: true,
           fallback: true,
           message: orderResponse.message,
-          supportMessage: orderResponse.supportMessage,
           orderId: orderResponse.order.id,
           registrationId: paymentParams.registrationId,
           paymentStatus: 'pending_manual_verification'
