@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     
     // Check if team name is already registered for this tournament
     const { data: existingRegistration, error: registrationCheckError } = await supabase
-      .from('tournament_registrations')
+      .from('registrations')
       .select('id')
       .eq('tournament_id', tournamentId)
       .eq('team_name', teamName)
@@ -145,7 +145,7 @@ export async function GET(req: NextRequest) {
     
     // Query registrations
     const query = supabase
-      .from('tournament_registrations')
+      .from('registrations')
       .select('*');
     
     // If tournament ID is provided, filter by it

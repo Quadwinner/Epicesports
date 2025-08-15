@@ -40,7 +40,7 @@ export default function TournamentRegistrationForm({
     leaderName: session?.user?.name || '',
     leaderEmail: session?.user?.email || '',
     leaderPhone: '',
-    teamMembers: Array(Math.max(0, tournament.teamSize - 1)).fill('').map(() => ({
+    teamMembers: Array(Math.max(0, (tournament?.teamSize || 1) - 1)).fill('').map(() => ({
       name: '',
       email: '',
       gameUsername: ''
@@ -66,29 +66,39 @@ export default function TournamentRegistrationForm({
         leaderEmail: formData.leaderEmail,
         leaderPhone: formData.leaderPhone,
         teamMembers: formData.teamMembers.filter(member => member.name.trim() !== ''),
-        notes: `Team registration for ${tournament.name}`,
+        notes: `Team registration for ${tournament?.name || 'tournament'}`,
       };
 
-      // Call the registration API
+      // Call the registration API with timeout
       const response = await fetch('/api/tournaments/registration', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(registrationData),
+        signal: AbortSignal.timeout(30000), // 30 second timeout
       });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || 'Failed to register for tournament');
+        const errorMessage = result.error || 'Failed to register for tournament';
+        
+        // Handle specific error types
+        if (response.status === 503) {
+          throw new Error('Database connection timeout. Please try again in a moment.');
+        } else if (response.status === 400 && errorMessage.includes('already registered')) {
+          throw new Error('You are already registered for this tournament.');
+        } else {
+          throw new Error(errorMessage);
+        }
       }
 
       // Store registration ID for payment verification
       const registrationId = result.registration?.id;
 
       // Handle payment for paid tournaments
-      if (tournament.registrationFee > 0) {
+      if ((tournament?.registrationFee || 0) > 0) {
 
         // Create Razorpay order
         const orderResponse = await fetch('/api/payment/create-order', {
@@ -97,9 +107,9 @@ export default function TournamentRegistrationForm({
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            amount: tournament.registrationFee * 100, // Convert to paise
+            amount: (tournament?.registrationFee || 0) * 100, // Convert to paise
             currency: 'INR',
-            tournamentId: tournament.id,
+            tournamentId: tournament?.id || '',
             teamName: formData.teamName
           }),
         });
@@ -114,10 +124,10 @@ export default function TournamentRegistrationForm({
         console.log('Razorpay order result:', orderResult);
         console.log('Payment amount:', orderResult.order.amount, 'Currency:', orderResult.order.currency);
         console.log('Amount in paise:', orderResult.order.amount, 'Amount in rupees:', (orderResult.order.amount / 100));
-        console.log('Expected amount: ₹' + tournament.registrationFee);
+        console.log('Expected amount: ₹' + (tournament?.registrationFee || 0));
         console.log('DETAILED AMOUNT CHECK:');
-        console.log('  Tournament fee from props:', tournament.registrationFee);
-        console.log('  Amount sent to API:', tournament.registrationFee * 100);
+        console.log('  Tournament fee from props:', tournament?.registrationFee || 0);
+        console.log('  Amount sent to API:', (tournament?.registrationFee || 0) * 100);
         console.log('  Amount returned from API:', orderResult.order.amount);
         console.log('  Amount being sent to Razorpay:', orderResult.order.amount);
         console.log('  Razorpay should show: ₹' + (orderResult.order.amount / 100));
@@ -251,7 +261,10 @@ export default function TournamentRegistrationForm({
                 onSuccess();
               } else {
                 console.error('Payment verification failed:', verifyResult);
-                throw new Error(verifyResult.error || 'Payment verification failed');
+                console.error('Full verify response:', verifyResult);
+                setError(`Payment verification failed: ${verifyResult.error || 'Unknown error'}. Please contact support.`);
+                setIsSubmitting(false);
+                return;
               }
                           } catch (error: any) {
               console.error('Payment verification error:', error);
@@ -369,7 +382,7 @@ export default function TournamentRegistrationForm({
     >
       <div className="bg-dark-900 border border-neon-blue/30 rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-auto">
         <div className="p-6 flex justify-between items-center border-b border-neon-blue/20">
-          <h3 className="text-xl font-bold text-white">Register for {tournament.name}</h3>
+          <h3 className="text-xl font-bold text-white">Register for {tournament?.name || 'Tournament'}</h3>
           <button
             onClick={onCancel}
             className="text-gray-400 hover:text-white text-2xl font-bold"
@@ -381,10 +394,10 @@ export default function TournamentRegistrationForm({
         <div className="p-6">
           <div className="text-center mb-6">
             <p className="text-neon-blue text-lg">
-              Registration Fee: {tournament.registrationFee === 0 ? 'Free' : `₹${tournament.registrationFee}`}
+              Registration Fee: {(tournament?.registrationFee || 0) === 0 ? 'Free' : `₹${tournament?.registrationFee || 0}`}
             </p>
                         <p className="text-gray-400 text-sm mt-2">
-              Team Size: {tournament.teamSize} {tournament.teamSize === 1 ? 'Player' : 'Players'}
+              Team Size: {tournament?.teamSize || 1} {(tournament?.teamSize || 1) === 1 ? 'Player' : 'Players'}
             </p>
 
           </div>
@@ -448,9 +461,9 @@ export default function TournamentRegistrationForm({
                 </div>
 
                 {/* Team Members (if team size > 1) */}
-                {tournament.teamSize > 1 && (
+                {(tournament?.teamSize || 1) > 1 && (
                   <div>
-                    <h4 className="text-white font-medium mb-4">Team Members ({tournament.teamSize - 1} more needed)</h4>
+                    <h4 className="text-white font-medium mb-4">Team Members ({(tournament?.teamSize || 1) - 1} more needed)</h4>
                     <div className="space-y-3">
                       {formData.teamMembers.map((member, index) => (
                         <div key={index} className="border border-neon-blue/20 rounded-xl p-4 space-y-3">
@@ -520,7 +533,7 @@ export default function TournamentRegistrationForm({
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-gray-400">Tournament:</span>
-                      <span className="text-white">{tournament.name}</span>
+                      <span className="text-white">{tournament?.name || 'Tournament'}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-400">Team Name:</span>
@@ -533,7 +546,7 @@ export default function TournamentRegistrationForm({
                     <div className="flex justify-between">
                       <span className="text-gray-400">Registration Fee:</span>
                       <span className="text-white">
-                        {tournament.registrationFee === 0 ? 'Free' : `₹${tournament.registrationFee}`}
+                        {(tournament?.registrationFee || 0) === 0 ? 'Free' : `₹${tournament?.registrationFee || 0}`}
                       </span>
                     </div>
                   </div>
@@ -553,7 +566,7 @@ export default function TournamentRegistrationForm({
                     className="px-6 py-3 bg-neon-blue text-dark-900 rounded-xl hover:bg-neon-blue/80 transition-colors font-medium"
                     disabled={isSubmitting}
                   >
-                    {isSubmitting ? 'Processing...' : tournament.registrationFee === 0 ? 'Complete Registration' : 'Proceed to Payment'}
+                    {isSubmitting ? 'Processing...' : (tournament?.registrationFee || 0) === 0 ? 'Complete Registration' : 'Proceed to Payment'}
                   </button>
                 </div>
               </div>

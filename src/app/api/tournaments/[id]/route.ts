@@ -79,10 +79,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       }
       
       const { count, error: countError } = await supabaseAdmin
-        .from('tournament_registrations')
+        .from('registrations')
         .select('*', { count: 'exact', head: true })
         .eq('tournament_id', id)
-        .eq('status', 'registered'); // Only count active registrations
+        .in('status', ['registered', 'confirmed']); // Count both registered and confirmed registrations
         
       if (!countError && count !== null) {
         console.log(`Found ${count} registrations for tournament ${id}`);

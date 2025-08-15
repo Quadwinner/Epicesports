@@ -117,7 +117,7 @@ export async function registerForTournamentNoRLS(
     };
     
     const { data, error } = await supabaseAdmin
-      .from('tournament_registrations')
+      .from('registrations')
       .insert([registrationData])
       .select();
     

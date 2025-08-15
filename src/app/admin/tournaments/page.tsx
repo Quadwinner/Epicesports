@@ -103,15 +103,28 @@ export default function TournamentManagement() {
     );
   }
 
-  // If not authenticated, redirect to login
+  // Handle redirects in useEffect to avoid render-time navigation
+  useEffect(() => {
+    if (status === 'loading') return; // Don't redirect while loading
+    
+    if (status === 'unauthenticated') {
+      router.push('/login?callbackUrl=/admin/tournaments');
+      return;
+    }
+
+    if (session?.user?.role !== 'admin') {
+      router.push('/');
+      return;
+    }
+  }, [status, session, router]);
+
+  // If not authenticated, show loading
   if (status === 'unauthenticated') {
-    router.push('/login?callbackUrl=/admin/tournaments');
     return null;
   }
 
-  // Check if user has admin role, otherwise redirect to home
+  // Check if user has admin role, otherwise show access denied
   if (session?.user?.role !== 'admin') {
-    router.push('/');
     return (
       <div className="flex flex-col justify-center items-center h-screen bg-slate-900 text-white">
         <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-orange-500 mb-4"></div>

@@ -28,6 +28,54 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    // Verify tournament exists with timeout
+    console.log('Checking if tournament exists:', data.tournamentId);
+    const tournamentPromise = supabaseAdmin
+      .from('tournaments')
+      .select('id, name, status')
+      .eq('id', data.tournamentId)
+      .single();
+    
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Tournament check timeout')), 10000) // 10 second timeout
+    );
+    
+    let tournament, tournamentError;
+    try {
+      const result = await Promise.race([tournamentPromise, timeoutPromise]);
+      tournament = result.data;
+      tournamentError = result.error;
+    } catch (error: any) {
+      if (error.message === 'Tournament check timeout') {
+        console.log('Tournament check timed out, proceeding with registration...');
+        tournament = null;
+        tournamentError = null;
+      } else {
+        tournamentError = error;
+      }
+    }
+
+    if (tournamentError) {
+      console.error('Error checking tournament:', tournamentError);
+      console.error('Tournament error details:', JSON.stringify(tournamentError, null, 2));
+      
+      // If it's just a network error, allow registration to proceed
+      if (tournamentError.message?.includes('fetch failed') || tournamentError.message?.includes('timeout')) {
+        console.log('Tournament check failed due to network, proceeding anyway...');
+      } else {
+        return NextResponse.json(
+          { error: 'Tournament not found' },
+          { status: 404 }
+        );
+      }
+    }
+
+    if (tournament) {
+      console.log('Tournament found:', tournament.name);
+    } else {
+      console.log('Tournament not found, but proceeding with registration...');
+    }
     
     // Get the user ID
     const userId = session.user.id;
@@ -47,27 +95,94 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check if user is already registered for this tournament
-    const { data: existingRegistration, error: checkError } = await supabaseAdmin
-      .from('tournament_registrations')
-      .select('id')
+    // Check if user is already registered for this tournament with timeout
+    const existingRegistrationPromise = supabaseAdmin
+      .from('registrations')
+      .select('id, status, payment_status, created_at')
       .eq('tournament_id', data.tournamentId)
-      .eq('player_id', userId)
+      .eq('user_id', userId)
       .maybeSingle();
+    
+    const checkTimeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Registration check timeout')), 8000) // 8 second timeout
+    );
+    
+    let existingRegistration, checkError;
+    try {
+      const result = await Promise.race([existingRegistrationPromise, checkTimeoutPromise]);
+      existingRegistration = result.data;
+      checkError = result.error;
+    } catch (error: any) {
+      if (error.message === 'Registration check timeout') {
+        console.log('Registration check timed out, proceeding with new registration...');
+        existingRegistration = null;
+        checkError = null;
+      } else {
+        checkError = error;
+      }
+    }
 
     if (checkError && checkError.code !== 'PGRST116') { // PGRST116 = no rows found (expected)
       console.error('Error checking existing registration:', checkError);
+      console.error('Database error details:', JSON.stringify(checkError, null, 2));
+      
+      // Handle specific error types
+      if (checkError.message?.includes('fetch failed') || checkError.message?.includes('timeout')) {
+        return NextResponse.json(
+          { error: 'Database connection timeout. Please try again.' },
+          { status: 503 } // Service Temporarily Unavailable
+        );
+      }
+      
       return NextResponse.json(
         { error: 'Failed to check existing registration' },
         { status: 500 }
       );
     }
 
+    console.log('Registration check results:', {
+      userId: userId,
+      tournamentId: data.tournamentId,
+      existingRegistration: existingRegistration,
+      checkError: checkError
+    });
+
     if (existingRegistration) {
-      return NextResponse.json(
-        { error: 'You are already registered for this tournament' },
-        { status: 400 }
-      );
+      console.log('Found existing registration:', JSON.stringify(existingRegistration, null, 2));
+      
+      // If the existing registration is in pending status and older than 30 minutes, allow re-registration
+      const registrationAge = existingRegistration.created_at ? 
+        Date.now() - new Date(existingRegistration.created_at).getTime() : 0;
+      const thirtyMinutes = 30 * 60 * 1000; // 30 minutes in milliseconds
+      
+      if (existingRegistration.status === 'pending' && existingRegistration.payment_status === 'pending' && registrationAge > thirtyMinutes) {
+        console.log(`Allowing re-registration: existing registration is ${registrationAge/1000/60} minutes old and still pending`);
+        
+        // Delete the old pending registration
+        const { error: deleteError } = await supabaseAdmin
+          .from('registrations')
+          .delete()
+          .eq('id', existingRegistration.id);
+          
+        if (deleteError) {
+          console.error('Error deleting old registration:', deleteError);
+        } else {
+          console.log('Successfully deleted old pending registration');
+        }
+      } else {
+        return NextResponse.json(
+          { 
+            error: 'You are already registered for this tournament',
+            details: {
+              registrationId: existingRegistration.id,
+              status: existingRegistration.status,
+              paymentStatus: existingRegistration.payment_status,
+              registeredAt: existingRegistration.created_at
+            }
+          },
+          { status: 400 }
+        );
+      }
     }
 
     // Variable to store the final player ID to use
@@ -157,29 +272,32 @@ export async function POST(req: NextRequest) {
     const finalPlayerId = playerId || existingPlayer?.id || userId;
 
     // Create the registration using admin client to bypass RLS
+    // Map to the actual database columns
     let registrationData = {
       tournament_id: data.tournamentId,
-      player_id: finalPlayerId,
-      team_data: {
-        teamName: data.teamName || 'Individual Entry',
-        leaderName: data.leaderName || session.user.name,
-        leaderEmail: data.leaderEmail || session.user.email,
-        leaderPhone: data.leaderPhone || '',
-        teamMembers: data.teamMembers || [],
-        notes: data.notes || ''
-      },
-      status: 'registered',
+      user_id: finalPlayerId,
+      player_name: data.leaderName || session.user.name || 'Player',
+      email: data.leaderEmail || session.user.email || '',
+      team_name: data.teamName || null,
+      status: 'pending', // Use 'pending' as per database schema
       payment_status: 'pending'
     };
 
     let { data: registration, error: insertError } = await supabaseAdmin
-      .from('tournament_registrations')
+      .from('registrations')
       .insert([registrationData])
       .select()
       .single();
 
     if (insertError) {
       console.error('Error creating registration:', insertError);
+      console.error('Registration data that failed:', JSON.stringify(registrationData, null, 2));
+      console.error('Error details:', {
+        code: insertError.code,
+        message: insertError.message,
+        details: insertError.details,
+        hint: insertError.hint
+      });
       
       // Handle specific error cases
       if (insertError.code === '23505') { // Unique constraint violation
@@ -189,28 +307,36 @@ export async function POST(req: NextRequest) {
         );
       }
       
+      // Handle missing required fields
+      if (insertError.code === '23502') { // Not null violation
+        return NextResponse.json(
+          { error: `Missing required field: ${insertError.message}` },
+          { status: 400 }
+        );
+      }
+      
+      // Handle foreign key violations
+      if (insertError.code === '23503') { // Foreign key violation
+        console.log('Foreign key constraint error detected');
+      }
+      
       // If foreign key constraint error, try without player_id
       if (insertError.code === '23503') {
         console.log('Foreign key constraint error, trying alternative registration approach...');
         
-        // Try registration without the player_id foreign key
+        // Try registration without the user_id foreign key
         const alternativeData = {
           tournament_id: data.tournamentId,
-          team_data: {
-            userId: userId, // Store user ID in team_data instead
-            teamName: data.teamName || 'Individual Entry',
-            leaderName: data.leaderName || session.user.name,
-            leaderEmail: data.leaderEmail || session.user.email,
-            leaderPhone: data.leaderPhone || '',
-            teamMembers: data.teamMembers || [],
-            notes: data.notes || ''
-          },
-          status: 'registered',
+          user_id: userId, // Still try with user_id since it's required
+          player_name: data.leaderName || session.user.name || 'Player',
+          email: data.leaderEmail || session.user.email || '',
+          team_name: data.teamName || null,
+          status: 'pending',
           payment_status: 'pending'
         };
         
         const { data: altRegistration, error: altError } = await supabaseAdmin
-          .from('tournament_registrations')
+          .from('registrations')
           .insert([alternativeData])
           .select()
           .single();
@@ -233,33 +359,40 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Try to increment tournament current_teams count
-    try {
-      // First get current count
-      const { data: tournament, error: fetchError } = await supabaseAdmin
-        .from('tournaments')
-        .select('current_teams')
-        .eq('id', data.tournamentId)
-        .single();
+    // Only increment tournament current_teams count for confirmed registrations
+    // For pending registrations (awaiting payment), the count will be incremented in payment verification
+    if (registration.status === 'confirmed' || registration.status === 'registered') {
+      try {
+        console.log('Registration confirmed, incrementing tournament team count...');
         
-      if (!fetchError && tournament) {
-        const newCount = (tournament.current_teams || 0) + 1;
-        const { error: updateError } = await supabaseAdmin
+        // First get current count
+        const { data: tournament, error: fetchError } = await supabaseAdmin
           .from('tournaments')
-          .update({ current_teams: newCount })
-          .eq('id', data.tournamentId);
-      
-      if (updateError) {
-        console.error('Failed to update tournament count:', updateError);
+          .select('current_teams')
+          .eq('id', data.tournamentId)
+          .single();
+          
+        if (!fetchError && tournament) {
+          const newCount = (tournament.current_teams || 0) + 1;
+          const { error: updateError } = await supabaseAdmin
+            .from('tournaments')
+            .update({ current_teams: newCount })
+            .eq('id', data.tournamentId);
+        
+        if (updateError) {
+          console.error('Failed to update tournament count:', updateError);
+          } else {
+            console.log('Successfully updated tournament count to:', newCount);
+          }
         } else {
-          console.log('Successfully updated tournament count to:', newCount);
+          console.error('Failed to fetch tournament for count update:', fetchError);
         }
-      } else {
-        console.error('Failed to fetch tournament for count update:', fetchError);
+      } catch (countError) {
+        console.error('Error updating tournament count:', countError);
+        // Don't fail the registration if team count update fails
       }
-    } catch (countError) {
-      console.error('Error updating tournament count:', countError);
-      // Don't fail the registration if team count update fails
+    } else {
+      console.log('Registration is pending payment - team count will be incremented after payment confirmation');
     }
     
     return NextResponse.json({
@@ -316,11 +449,13 @@ export async function GET(req: NextRequest) {
 
     // Get user's tournament registrations
     const { data: registrations, error } = await supabaseAdmin
-      .from('tournament_registrations')
+      .from('registrations')
       .select(`
         id,
         tournament_id,
-        team_data,
+        player_name,
+        email,
+        team_name,
         status,
         payment_status,
         created_at,
@@ -334,7 +469,7 @@ export async function GET(req: NextRequest) {
           status
         )
       `)
-      .eq('player_id', userId)
+      .eq('user_id', userId)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -353,7 +488,7 @@ export async function GET(req: NextRequest) {
       game: (reg.tournaments as any)?.game || 'Unknown Game',
       gameImage: (reg.tournaments as any)?.game_image || '/images/default-game.jpg',
       startDate: (reg.tournaments as any)?.start_date,
-      teamName: (reg.team_data as any)?.teamName || 'Team',
+      teamName: reg.team_name || reg.player_name || 'Individual',
       registrationStatus: reg.status,
       paymentStatus: reg.payment_status,
       registeredAt: reg.created_at

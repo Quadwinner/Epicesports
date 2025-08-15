@@ -43,14 +43,14 @@ export const authOptions: NextAuthOptions = {
                 .single();
               
               if (playerProfileData) {
-                console.log('✅ Found profile for Supabase Auth user');
-                return {
-                  id: data.user.id,
-                  name: playerProfileData.display_name || playerProfileData.username || data.user.email?.split('@')[0] || 'User',
-                  email: data.user.email,
-                  role: 'member',
-                  image: playerProfileData.avatar_url || ''
-                };
+                                      console.log('✅ Found profile for Supabase Auth user');
+                      return {
+                        id: data.user.id,
+                        name: playerProfileData.display_name || playerProfileData.username || data.user.email?.split('@')[0] || 'User',
+                        email: data.user.email,
+                        role: playerProfileData.role || 'member',
+                        image: playerProfileData.avatar_url || ''
+                      };
               }
             } else {
               console.log('🔄 Supabase Auth failed, trying fallback authentication...');
@@ -96,14 +96,14 @@ export const authOptions: NextAuthOptions = {
             return null;
           }
           
-          console.log('✅ Found profile for fallback user');
-          return {
-            id: userAuthData.user_id,
-            name: playerProfileData.display_name || playerProfileData.username || credentials.email.split('@')[0] || 'User',
-            email: credentials.email,
-            role: 'member',
-            image: playerProfileData.avatar_url || ''
-          };
+                                console.log('✅ Found profile for fallback user');
+                      return {
+                        id: userAuthData.user_id,
+                        name: playerProfileData.display_name || playerProfileData.username || credentials.email.split('@')[0] || 'User',
+                        email: credentials.email,
+                        role: playerProfileData.role || 'member',
+                        image: playerProfileData.avatar_url || ''
+                      };
           
         } catch (error) {
           console.error('❌ Error in credential authorization:', error);

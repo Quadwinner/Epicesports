@@ -187,34 +187,42 @@ export default function CreateTournamentPage() {
     setErrorDetails(null);
     
     try {
-      // Format the data for API
+      // Format the data for API - simplified structure
       const tournamentData = {
-        ...formData,
+        name: formData.name,
+        game: formData.game,
+        startDate: formData.startDate,
+        endDate: formData.endDate,
+        registrationDeadline: formData.registrationDeadline,
+        description: formData.description,
+        rules: formData.rules,
+        prizePool: formData.prizePool,
         teamSize: parseInt(formData.teamSize),
         maxTeams: parseInt(formData.maxTeams),
+        currentTeams: 0,
+        location: formData.location,
+        status: formData.status,
         registrationFee: parseInt(formData.registrationFee) || 0,
-        // Set default game image based on game type
+        format: formData.format,
+        isPublic: formData.isPublic,
+        // Set game image based on game type
         gameImage: `/images/${formData.game}.jpg`,
-        // Add empty structures for prizes and schedule if not present
-        prizes: [
-          { position: 1, reward: formData.prizePool }
-        ],
-        schedule: [
-          { 
-            stage: 'Tournament Start', 
-            date: formData.startDate,
-            details: 'Tournament begins'
-          },
-          { 
-            stage: 'Finals', 
-            date: formData.endDate,
-            details: 'Tournament finals'
-          }
-        ]
+        // Flatten organizer data
+        organizerName: formData.organizer.name || session?.user?.name || 'Tournament Organizer',
+        organizerVerified: formData.organizer.verified || false,
+        organizerContact: formData.organizer.contact || session?.user?.email || ''
       };
       
       // Make API call to create tournament
-      const response = await axios.post('/api/tournaments', tournamentData);
+      console.log('Sending tournament data:', tournamentData);
+      const response = await axios.post('/api/tournaments', tournamentData, {
+        timeout: 30000,
+        headers: {
+          'Content-Type': 'application/json',
+        }
+      });
+      
+      console.log('Tournament creation response:', response.data);
       
       if (response.data && response.data.tournament) {
         // Success - get the ID of the new tournament
@@ -236,10 +244,20 @@ export default function CreateTournamentPage() {
       }
     } catch (error: any) {
       console.error('Error creating tournament:', error);
+      console.error('Error response:', error.response?.data);
+      console.error('Error status:', error.response?.status);
       
       // Extract detailed error information if available
+      let errorMessage = 'Failed to create tournament. Please try again.';
+      let detailedError = '';
+      
       if (error.response?.data?.details) {
-        setErrorDetails(error.response.data.details);
+        detailedError = error.response.data.details;
+        setErrorDetails(detailedError);
+      }
+      
+      if (error.response?.data?.error) {
+        errorMessage = error.response.data.error;
       }
       
       // If we have validation errors, set them in the form
@@ -253,7 +271,7 @@ export default function CreateTournamentPage() {
         // Set general error message
         setErrors(prev => ({
           ...prev,
-          form: error.response?.data?.error || 'Failed to create tournament. Please try again.'
+          form: `${errorMessage}${detailedError ? ` (${detailedError})` : ''}`
         }));
       }
       

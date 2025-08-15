@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import PlayerNotificationForm from '@/components/admin/PlayerNotificationForm';
 
 interface User {
   id: number;
@@ -21,22 +22,30 @@ export default function AdminDashboard() {
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Simulate fetching users data
+  // Fetch real users data
   useEffect(() => {
-    // In a real app, you would fetch from your API
-    const mockUsers = [
-      { id: 1, name: 'User 1', email: 'user1@example.com', role: 'member', joinDate: '2023-01-15' },
-      { id: 2, name: 'User 2', email: 'user2@example.com', role: 'admin', joinDate: '2023-02-20' },
-      { id: 3, name: 'User 3', email: 'user3@example.com', role: 'member', joinDate: '2023-03-10' },
-      { id: 4, name: 'User 4', email: 'user4@example.com', role: 'member', joinDate: '2023-04-05' },
-      { id: 5, name: 'User 5', email: 'user5@example.com', role: 'member', joinDate: '2023-05-12' },
-    ];
-    
-    setTimeout(() => {
-      setUsers(mockUsers);
-      setIsLoading(false);
-    }, 1000);
-  }, []);
+    const fetchAdminData = async () => {
+      try {
+        setIsLoading(true);
+        
+        // Fetch real users
+        const usersResponse = await fetch('/api/admin/users');
+        if (usersResponse.ok) {
+          const usersData = await usersResponse.json();
+          setUsers(usersData.users || []);
+        }
+        
+        setIsLoading(false);
+      } catch (error) {
+        console.error('Error fetching admin data:', error);
+        setIsLoading(false);
+      }
+    };
+
+    if (session?.user?.role === 'admin') {
+      fetchAdminData();
+    }
+  }, [session]);
 
   // If still loading the session
   if (status === 'loading') {
@@ -47,15 +56,28 @@ export default function AdminDashboard() {
     );
   }
 
-  // If not authenticated, redirect to login
+  // Handle redirects in useEffect to avoid render-time navigation
+  useEffect(() => {
+    if (status === 'loading') return; // Don't redirect while loading
+    
+    if (status === 'unauthenticated') {
+      router.push('/login?callbackUrl=/admin');
+      return;
+    }
+
+    if (session?.user?.role !== 'admin') {
+      router.push('/');
+      return;
+    }
+  }, [status, session, router]);
+
+  // If not authenticated, show loading
   if (status === 'unauthenticated') {
-    router.push('/login?callbackUrl=/admin');
     return null;
   }
 
-  // Check if user has admin role, otherwise redirect to home
+  // Check if user has admin role, otherwise show access denied
   if (session?.user?.role !== 'admin') {
-    router.push('/');
     return (
       <div className="flex flex-col justify-center items-center h-screen bg-slate-900 text-white">
         <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-orange-500 mb-4"></div>
@@ -115,6 +137,16 @@ export default function AdminDashboard() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
               </svg>
               User Management
+            </button>
+            
+            <button 
+              onClick={() => setActiveTab('notifications')} 
+              className={`w-full text-left px-4 py-2 rounded-lg transition-colors flex items-center ${activeTab === 'notifications' ? 'bg-slate-700 text-orange-400' : 'hover:bg-slate-700'}`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+              📧 Notify Players
             </button>
             
             <Link 
@@ -429,9 +461,20 @@ export default function AdminDashboard() {
               </div>
             </motion.div>
           )}
+
+          {/* Notifications Tab */}
+          {activeTab === 'notifications' && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5 }}
+            >
+              <PlayerNotificationForm />
+            </motion.div>
+          )}
           
           {/* Other tabs would be implemented similarly */}
-          {activeTab !== 'dashboard' && activeTab !== 'users' && (
+          {activeTab !== 'dashboard' && activeTab !== 'users' && activeTab !== 'notifications' && (
             <div className="bg-slate-800 p-8 rounded-lg text-center">
               <h2 className="text-2xl font-bold mb-4">{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Management</h2>
               <p className="text-gray-400 mb-6">This section is under development. Coming soon!</p>

@@ -329,8 +329,8 @@ export default function TournamentDetailsPage() {
             >
               <div className="relative h-64 lg:h-80 w-full rounded-2xl overflow-hidden border-2 border-neon-blue/30 glow-animation">
                 <Image 
-                  src={tournament.gameImage || "/images/other-games.jpg"}
-                  alt={tournament.game}
+                  src={tournament.gameImage || "/images/tournaments-bg.jpg"}
+                  alt={tournament.game || "Tournament"}
                   fill
                   className="object-cover"
                 />
@@ -346,21 +346,21 @@ export default function TournamentDetailsPage() {
               transition={{ duration: 0.8, delay: 0.4 }}
             >
               <div className="flex items-center gap-4 mb-4">
-                <span className={`px-4 py-2 text-sm font-bold rounded-xl border glass-effect ${getStatusBadgeColor(tournament.status)}`}>
-                  {tournament.status.charAt(0).toUpperCase() + tournament.status.slice(1)}
+                <span className={`px-4 py-2 text-sm font-bold rounded-xl border glass-effect ${getStatusBadgeColor(tournament.status || 'upcoming')}`}>
+                  {tournament.status ? tournament.status.charAt(0).toUpperCase() + tournament.status.slice(1) : 'Upcoming'}
                 </span>
                 <span className="px-4 py-2 text-sm font-bold bg-gradient-to-r from-neon-purple to-purple-500 border border-neon-purple/50 rounded-xl glass-effect">
-                  {tournament.game}
+                  {tournament.game || 'Game'}
                 </span>
               </div>
               
-              <h1 className="text-4xl lg:text-5xl font-gaming font-bold text-gradient mb-4">{tournament.name}</h1>
+              <h1 className="text-4xl lg:text-5xl font-gaming font-bold text-gradient mb-4">{tournament.name || 'Tournament'}</h1>
               
               <div className="flex items-center gap-3 mb-6">
                 <span className="text-gray-400">Organized by</span>
                 <span className="font-bold text-neon-blue flex items-center">
-                  {tournament.organizer.name}
-                  {tournament.organizer.verified && (
+                  {tournament.organizer?.name || 'Tournament Organizer'}
+                  {tournament.organizer?.verified && (
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-neon-green ml-2" viewBox="0 0 20 20" fill="currentColor">
                       <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                     </svg>
@@ -370,10 +370,10 @@ export default function TournamentDetailsPage() {
               
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                 {[
-                  { label: 'Start Date', value: formatDate(tournament.startDate), icon: '📅' },
-                  { label: 'End Date', value: formatDate(tournament.endDate), icon: '🏁' },
-                  { label: 'Registration Deadline', value: formatDate(tournament.registrationDeadline), icon: '⏰' },
-                  { label: 'Location', value: tournament.location, icon: '📍' }
+                  { label: 'Start Date', value: tournament.startDate ? formatDate(tournament.startDate) : 'TBD', icon: '📅' },
+                  { label: 'End Date', value: tournament.endDate ? formatDate(tournament.endDate) : 'TBD', icon: '🏁' },
+                  { label: 'Registration Deadline', value: tournament.registrationDeadline ? formatDate(tournament.registrationDeadline) : 'TBD', icon: '⏰' },
+                  { label: 'Location', value: tournament.location || 'Online', icon: '📍' }
                 ].map((item, index) => (
                   <motion.div 
                     key={index}
@@ -625,8 +625,8 @@ export default function TournamentDetailsPage() {
             className="glass-effect p-6 rounded-xl border border-neon-blue/20 inline-block hover:border-neon-blue/50 transition-all"
             whileHover={{ scale: 1.02 }}
           >
-            <div className="font-bold text-xl text-gradient mb-2">{tournament.organizer.name}</div>
-            <div className="text-neon-blue font-medium">{tournament.organizer.contact}</div>
+            <div className="font-bold text-xl text-gradient mb-2">{tournament.organizer?.name || 'Tournament Organizer'}</div>
+            <div className="text-neon-blue font-medium">{tournament.organizer?.contact || 'contact@epicesports.com'}</div>
           </motion.div>
         </div>
       </motion.div>

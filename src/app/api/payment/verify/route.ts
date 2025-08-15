@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
       }
       
       const { data: recentRegistrations, error: searchError } = await supabaseAdmin
-        .from('tournament_registrations')
+        .from('registrations')
         .select('id, tournament_id, tournaments!inner(registration_fee)')
         .eq('payment_status', 'pending')
         .order('created_at', { ascending: false })
@@ -138,13 +138,27 @@ export async function POST(req: NextRequest) {
       console.log('Skipping Razorpay API verification for test mode payment');
     }
 
-    // Update registration with payment information
+    // Update registration with payment information using direct admin client (more reliable)
     try {
       if (finalRegistrationId) {
-        await updatePaymentInfo(finalRegistrationId, {
-        paymentStatus: 'completed',
-        transactionId: razorpay_payment_id,
-      });
+        console.log('Updating payment info for registration:', finalRegistrationId);
+        
+        // Use direct Supabase admin client instead of the wrapper function to avoid timeouts
+        const { data: paymentUpdateData, error: paymentUpdateError } = await supabaseAdmin
+          .from('registrations')
+          .update({
+            payment_status: 'paid',
+            transaction_id: razorpay_payment_id
+          })
+          .eq('id', finalRegistrationId)
+          .select()
+          .single();
+
+        if (paymentUpdateError) {
+          console.error('Error updating payment info directly:', paymentUpdateError);
+        } else {
+          console.log('Payment info updated successfully:', paymentUpdateData);
+        }
       }
     } catch (updateError) {
       console.error('Error updating registration payment info:', updateError);
@@ -167,24 +181,74 @@ export async function POST(req: NextRequest) {
       );
     }
     
-    const { data: updatedRegistration, error: updateError } = await supabaseAdmin
-      .from('tournament_registrations')
-      .update({
-        payment_status: 'completed'
+    // Add timeout handling for the final registration update
+    let updatedRegistration, updateError;
+    try {
+      const updatePromise = supabaseAdmin
+        .from('registrations')
+              .update({
+        status: 'confirmed',
+        payment_status: 'paid'
       })
-      .eq('id', finalRegistrationId)
-      .select()
-      .single();
+        .eq('id', finalRegistrationId)
+        .select()
+        .single();
+      
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Registration update timeout')), 10000) // 10 second timeout
+      );
+      
+      const result = await Promise.race([updatePromise, timeoutPromise]);
+      updatedRegistration = result.data;
+      updateError = result.error;
+      
+    } catch (error: any) {
+      if (error.message === 'Registration update timeout') {
+        console.error('Registration update timed out');
+        updateError = { message: 'Database timeout during registration update' };
+      } else {
+        updateError = error;
+      }
+    }
 
     if (updateError) {
       console.error('Error updating registration:', updateError);
+      
+      // If registration not found, it might have been deleted or never existed
+      if (updateError.code === 'PGRST116') {
+        console.error('Registration not found - it may have been deleted or never existed');
+        
+        // Try to find any registration with this payment ID
+        const { data: anyRegistration } = await supabaseAdmin
+          .from('registrations')
+          .select('*')
+          .eq('transaction_id', razorpay_payment_id)
+          .maybeSingle();
+          
+        if (anyRegistration) {
+          console.log('Found registration with this transaction ID already:', anyRegistration.id);
+          return NextResponse.json({
+            success: true,
+            message: 'Payment already processed successfully',
+            registration: anyRegistration
+          });
+        }
+        
+        return NextResponse.json(
+          { error: 'Registration not found - payment successful but registration may have been removed' },
+          { status: 404 }
+        );
+      }
+      
       return NextResponse.json(
-        { error: 'Failed to confirm registration' },
+        { error: 'Failed to confirm registration', details: updateError },
         { status: 500 }
       );
     }
 
-    // Note: Tournament team count is already incremented during registration
+    // Tournament team count will be auto-corrected by the tournament details API
+    // which counts actual registrations and updates current_teams accordingly
+    console.log('Payment confirmed - tournament team count will be updated automatically on next view');
 
     console.log('Payment verified and registration confirmed:', finalRegistrationId);
 

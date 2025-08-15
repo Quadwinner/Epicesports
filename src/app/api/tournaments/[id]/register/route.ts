@@ -170,7 +170,7 @@ export async function POST(
     // For free tournaments, complete registration immediately
     if (!tournament.registrationFee || tournament.registrationFee === 0) {
       registrationData.status = 'registered';
-      registrationData.paymentStatus = 'completed'; // Use 'completed' for free tournaments
+      registrationData.paymentStatus = 'free'; // Use 'free' for free tournaments
     
     const registration = await createRegistration(registrationData);
       

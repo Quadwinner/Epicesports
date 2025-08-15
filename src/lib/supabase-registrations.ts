@@ -1,7 +1,7 @@
 import { supabase, supabaseAdmin } from './supabase';
 import crypto from 'crypto';
 
-const registrationsTable = 'tournament_registrations';
+const registrationsTable = 'registrations';
 
 /**
  * Transform object keys from camelCase to snake_case
@@ -123,8 +123,8 @@ export async function createRegistration(registrationData: any) {
     // Process payment status
     const paymentStatus = registrationData.paymentStatus || 'pending';
     // Make sure payment status matches database constraint
-    // Based on the actual constraint: ('pending', 'completed', 'refunded', 'failed')
-    const validStatuses = ['pending', 'completed', 'failed', 'refunded'];
+    // Based on the actual constraint: ('pending', 'paid', 'failed', 'free')
+    const validStatuses = ['pending', 'paid', 'failed', 'free'];
     if (!validStatuses.includes(paymentStatus)) {
       console.log(`Invalid payment status: ${paymentStatus}, defaulting to 'pending'`);
       registrationData.paymentStatus = 'pending'; // Default to 'pending' if invalid value
@@ -253,7 +253,7 @@ export async function createRegistration(registrationData: any) {
           console.log("Attempting to discover allowed status values...");
           
           // Try each of these common status values
-          const possibleStatuses = ['pending', 'approved', 'rejected', 'completed', 'cancelled', 'registered', 'active'];
+          const possibleStatuses = ['pending', 'confirmed', 'cancelled'];
           
           for (const statusValue of possibleStatuses) {
             console.log(`Trying with status: ${statusValue}`);
@@ -280,8 +280,8 @@ export async function createRegistration(registrationData: any) {
     
       console.log("Registration successful with minimal data:", data);
       
-      // Only increment team count for confirmed registrations (status = 'registered')
-      if (data[0]?.status === 'registered') {
+      // Only increment team count for confirmed registrations (status = 'registered' or 'confirmed')  
+      if (data[0]?.status === 'registered' || data[0]?.status === 'confirmed') {
         // Try to increment tournament team count
         try {
           const { error: rpcError } = await supabase.rpc(
@@ -432,17 +432,30 @@ export async function updatePaymentInfo(
   try {
     const snakeCaseData = convertToSnakeCase(paymentData);
     
-    const { data, error } = await supabase
+    // Use admin client for better reliability and add timeout
+    const updatePromise = supabaseAdmin
       .from(registrationsTable)
       .update(snakeCaseData)
       .eq('id', registrationId)
       .select();
+    
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Payment info update timeout')), 8000) // 8 second timeout
+    );
+    
+    const result = await Promise.race([updatePromise, timeoutPromise]);
+    const { data, error } = result;
       
     if (error) throw error;
     
     return data && data.length > 0 ? convertToCamelCase(data[0]) : null;
   } catch (error) {
-    console.error('Error updating payment info:', error);
+    console.error('Error updating payment info:', {
+      message: error.message,
+      details: error.toString(),
+      hint: error.hint || '',
+      code: error.code || ''
+    });
     throw error;
   }
 }
@@ -473,7 +486,7 @@ export async function getRegistrationsByMongoId(mongoId: string) {
     }
     
     const { data, error } = await supabaseAdmin
-      .from('tournament_registrations')
+      .from('registrations')
       .select(`
         *,
         tournament:tournaments (*)

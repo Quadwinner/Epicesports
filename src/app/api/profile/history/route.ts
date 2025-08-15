@@ -64,8 +64,8 @@ export async function GET(req: NextRequest) {
       
       // First, let's see what registrations exist in the database
       const { data: allRegistrations, error: allError } = await supabaseAdmin
-        .from('tournament_registrations')
-        .select('player_id, tournament_id, status, created_at')
+        .from('registrations')
+        .select('user_id, tournament_id, status, created_at')
         .limit(10);
       
       if (!allError && allRegistrations) {
@@ -106,11 +106,12 @@ export async function GET(req: NextRequest) {
           }
           
           const { data: regData, error: regError } = await supabaseAdmin
-        .from('tournament_registrations')
+        .from('registrations')
         .select(`
           id,
           tournament_id,
-              team_data,
+          team_name,
+          player_name,
           status,
           payment_status,
           created_at,
@@ -120,8 +121,8 @@ export async function GET(req: NextRequest) {
             start_date
           )
         `)
-            .eq('player_id', playerId)
-            .in('status', ['registered', 'confirmed']) // Show both registered and confirmed
+            .eq('user_id', playerId)
+            .in('status', ['pending', 'confirmed', 'registered']) // Show all non-cancelled statuses
         .order('created_at', { ascending: false });
       
         console.log(`DEBUG: Profile history - Query result for ${playerId}:`, { 
@@ -140,7 +141,8 @@ export async function GET(req: NextRequest) {
         console.log('DEBUG: Profile history - Found registrations:', registrations.map(r => ({
           id: r.id,
           tournamentId: r.tournament_id,
-          playerId: undefined, // player_id not in select query
+          teamName: r.team_name,
+          playerName: r.player_name,
           status: r.status,
           paymentStatus: r.payment_status
         })));
@@ -166,7 +168,7 @@ export async function GET(req: NextRequest) {
         tournamentName: reg.tournaments?.name || `Tournament ${reg.tournament_id.substring(0, 8)}`,
         game: reg.tournaments?.game || 'Game',
         startDate: reg.tournaments?.start_date || reg.created_at,
-        teamName: reg.team_data?.teamName || 'Individual',
+        teamName: reg.team_name || reg.player_name || 'Individual',
         registrationStatus: reg.status || 'pending',
         paymentStatus: reg.payment_status || 'pending',
         registrationDate: reg.created_at

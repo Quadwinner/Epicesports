@@ -23,7 +23,7 @@ export const eventsTable = 'events';
 export const playersTable = 'players';
 export const userProfilesTable = 'user_profiles';
 export const memberStatsTable = 'member_stats';
-export const tournamentsRegistrationTable = 'tournament_registrations';
+export const tournamentsRegistrationTable = 'registrations';
 
 // Helper to convert camelCase to snake_case for database fields
 const camelToSnake = (str: string): string => {
@@ -71,6 +71,45 @@ const transformToCamelCase = (obj: Record<string, any>): Record<string, any> => 
   return result;
 };
 
+// Specialized transformer for tournaments to handle database structure
+const transformTournamentFromDB = (tournament: Record<string, any>): Record<string, any> => {
+  if (!tournament) return tournament;
+  
+  // Create the organizer object from flat fields
+  const organizer = {
+    name: tournament.organizer_name || 'EpicEsports',
+    verified: tournament.organizer_verified || false,
+    contact: tournament.organizer_contact || 'contact@epicesports.com'
+  };
+  
+  // Transform the tournament object
+  const transformed = {
+    id: tournament.id,
+    name: tournament.name,
+    game: tournament.game,
+    gameImage: tournament.game_image || tournament.banner_image || '/images/tournaments-bg.jpg',
+    startDate: tournament.start_date,
+    endDate: tournament.end_date,
+    registrationDeadline: tournament.registration_deadline,
+    prizePool: tournament.prize_pool?.toString() || '₹0',
+    teamSize: tournament.team_size || 1,
+    maxTeams: tournament.max_teams || 16,
+    currentTeams: tournament.current_teams || 0,
+    location: tournament.location || 'Online',
+    status: tournament.status || 'upcoming',
+    description: tournament.description || '',
+    rules: tournament.rules || '',
+    registrationFee: tournament.registration_fee || 0,
+    format: tournament.format || 'single-elimination',
+    isPublic: tournament.is_public !== false,
+    organizer: organizer,
+    // Add any missing fields with defaults
+    bannerImage: tournament.banner_image || '/images/tournaments-bg.jpg'
+  };
+  
+  return transformed;
+};
+
 export async function getTournaments({ 
   game = null, 
   status = null, 
@@ -87,10 +126,15 @@ export async function getTournaments({
   limit?: number;
 } = {}) {
   try {
+    console.log('🔍 Fetching tournaments from Supabase...');
+    console.log('📊 Filters:', { game, status, teamSize, sortBy, featured, limit });
+    
     let query = supabase
       .from(tournamentsTable)
       .select('*')
       .limit(limit);
+    
+    console.log('🗃️ Table name:', tournamentsTable);
     
     // Apply filters
     if (game && game !== 'all') {
@@ -126,16 +170,28 @@ export async function getTournaments({
     
     const { data, error } = await query;
     
+    console.log('📥 Raw Supabase response:', { data, error });
+    console.log('📊 Number of tournaments found:', data?.length || 0);
+    
     if (error) {
-      console.error('Error fetching tournaments from Supabase:', error);
+      console.error('❌ Error fetching tournaments from Supabase:', error);
       throw error;
     }
     
-    // Transform snake_case database fields to camelCase for frontend
-    const transformedData = data.map(tournament => transformToCamelCase(tournament));
+    if (!data || data.length === 0) {
+      console.log('📭 No tournaments found in database');
+      return [];
+    }
+    
+    console.log('✅ Successfully fetched tournaments from Supabase');
+    console.log('🔄 Transforming data from database structure to frontend structure...');
+    
+    // Transform database structure to frontend-expected structure
+    const transformedData = data.map(tournament => transformTournamentFromDB(tournament));
+    console.log('✨ Transformed data:', transformedData);
     return transformedData || [];
   } catch (error) {
-    console.error('Failed to fetch tournaments:', error);
+    console.error('❌ Failed to fetch tournaments:', error);
     return [];
   }
 }
@@ -153,8 +209,8 @@ export async function getTournamentById(id: string) {
       throw error;
     }
     
-    // Transform snake_case database fields to camelCase for frontend
-    return data ? transformToCamelCase(data) : null;
+    // Transform database structure to frontend-expected structure
+    return data ? transformTournamentFromDB(data) : null;
   } catch (error) {
     console.error(`Failed to fetch tournament with id ${id}:`, error);
     return null;
