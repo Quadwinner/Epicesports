@@ -220,17 +220,9 @@ export default function TournamentRegistrationForm({
           order_id: orderResult.order.id,
           handler: async function (response: any) {
             try {
-              console.log('Razorpay payment response:', response);
-              console.log('Payment response keys:', Object.keys(response));
-              console.log('Order ID present:', !!response.razorpay_order_id);
-              console.log('Payment ID present:', !!response.razorpay_payment_id);
-              console.log('Signature present:', !!response.razorpay_signature);
+              console.log('Payment response received:', response);
               
-              // Check if response contains all required fields
-              if (!response.razorpay_order_id || !response.razorpay_payment_id || !response.razorpay_signature) {
-                console.log('Incomplete payment response - applying comprehensive fallback strategy');
-                
-                // Strategy 1: If payment was successful but missing signature (test mode)
+              // Strategy 1: If payment was successful but missing signature (test mode)
                 if (response.razorpay_payment_id && !response.razorpay_signature) {
                   console.log('Payment successful but missing signature - verifying with payment ID only');
                   
