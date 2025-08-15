@@ -57,15 +57,7 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
         setIsScriptLoaded(true);
         resolve(true);
       };
-      script.onerror = () => {
-        console.error('Failed to load Razorpay script');
-        resolve(false);
-      };
-      
-      // Add CSP and security attributes
-      script.setAttribute('crossorigin', 'anonymous');
-      script.setAttribute('integrity', '');
-      
+      script.onerror = () => resolve(false);
       document.body.appendChild(script);
     });
   }, []);

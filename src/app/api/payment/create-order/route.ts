@@ -13,10 +13,6 @@ const createOrderSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     console.log('=== Payment Order Creation Request ===');
-    console.log('Environment:', process.env.NODE_ENV);
-    console.log('Has Razorpay Key ID:', !!process.env.RAZORPAY_KEY_ID);
-    console.log('Has Razorpay Key Secret:', !!process.env.RAZORPAY_KEY_SECRET);
-    console.log('Public Key ID:', process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.substring(0, 8));
     
     // Check authentication with more detailed logging
     const session = await getServerSession();
@@ -112,7 +108,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           success: true,
           order: fallbackOrder,
-          key_id: (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock').trim(),
+          razorpay_key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
           fallback: true,
           message: 'Payment gateway temporarily unavailable. Your registration is confirmed and you can pay later.',
         });
@@ -162,7 +158,7 @@ export async function POST(req: NextRequest) {
         currency: orderResult.order.currency,
         receipt: orderResult.order.receipt,
       },
-      key_id: (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock').trim(),
+      key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
       isMock: orderResult.isMock || false,
     });
 
