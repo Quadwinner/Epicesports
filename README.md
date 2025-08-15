@@ -228,3 +228,4 @@ If you're still seeing mock data instead of real data from the database:
 2. Verify that your Supabase environment variables are correctly set in `.env.local`
 3. Ensure that your user account is authenticated
 4. Try refreshing the page or signing out and back in
+# Razorpay environment variables configured Sat Aug 16 01:44:30 IST 2025
