@@ -229,3 +229,4 @@ If you're still seeing mock data instead of real data from the database:
 3. Ensure that your user account is authenticated
 4. Try refreshing the page or signing out and back in
 # Razorpay environment variables configured Sat Aug 16 01:44:30 IST 2025
+# Razorpay production env vars configured Sat Aug 16 01:56:27 IST 2025
