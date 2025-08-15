@@ -101,95 +101,23 @@ export default function TournamentRegistrationForm({
       if ((tournament?.registrationFee || 0) > 0) {
 
         // Create Razorpay order
-        let orderResponse;
-        let orderResult;
-        try {
-          orderResponse = await fetch('/api/payment/create-order', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              amount: (tournament?.registrationFee || 0) * 100, // Convert to paise
-              currency: 'INR',
-              tournamentId: tournament?.id || '',
-              teamName: formData.teamName
-            }),
-          });
-        } catch (fetchError) {
-          console.log('🚨 Fetch failed completely, using immediate fallback');
-          // Create immediate fallback if fetch fails
-          const fallbackOrderResult = {
-            success: true,
-            order: {
-              id: `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-              amount: (tournament?.registrationFee || 0) * 100,
-              currency: 'INR',
-              receipt: `receipt_${Date.now()}`
-            },
-            key_id: 'rzp_test_eNk8In2rHg21t5',
-            isMock: false
-          };
-          
-          // Skip to payment logic directly
-          orderResult = fallbackOrderResult;
-        }
+        const orderResponse = await fetch('/api/payment/create-order', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            amount: (tournament?.registrationFee || 0) * 100, // Convert to paise
+            currency: 'INR',
+            tournamentId: tournament?.id || '',
+            teamName: formData.teamName
+          }),
+        });
 
-        // Only process response if we have one (not using immediate fallback)
-        if (!orderResult && orderResponse) {
-        
-        // First check if response is HTML (Vercel auth) regardless of status code
-        const contentType = orderResponse.headers.get('content-type') || '';
-        const isHtml = contentType.includes('text/html');
-        
-        if (!orderResponse.ok || isHtml) {
-          const responseText = await orderResponse.text();
-          
-          // Check if this is a Vercel authentication block
-          if (isHtml || responseText.includes('Authentication Required') || responseText.includes('Vercel Authentication') || responseText.includes('<!doctype html>')) {
-            console.log('🚨 Detected Vercel Authentication block, using fallback order creation');
-            console.log('Response was HTML instead of JSON - creating fallback payment order');
-            
-            // Create a fallback order for payment processing
-            orderResult = {
-              success: true,
-              order: {
-                id: `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-                amount: (tournament?.registrationFee || 0) * 100,
-                currency: 'INR',
-                receipt: `receipt_${Date.now()}`
-              },
-              key_id: 'rzp_test_eNk8In2rHg21t5',
-              isMock: false
-            };
-            
-            console.log('✅ Fallback order created:', orderResult);
-          } else {
-            try {
-              const errorData = JSON.parse(responseText);
-              throw new Error(errorData.error || 'Failed to create payment order');
-            } catch {
-              throw new Error('Failed to create payment order');
-            }
-          }
-        } else {
-          try {
-            orderResult = await orderResponse.json();
-          } catch (parseError) {
-            console.log('🚨 Failed to parse JSON response, using fallback');
-            orderResult = {
-              success: true,
-              order: {
-                id: `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-                amount: (tournament?.registrationFee || 0) * 100,
-                currency: 'INR',
-                receipt: `receipt_${Date.now()}`
-              },
-              key_id: 'rzp_test_eNk8In2rHg21t5',
-              isMock: false
-            };
-          }
-        }
+        const orderResult = await orderResponse.json();
+
+        if (!orderResponse.ok) {
+          throw new Error(orderResult.error || 'Failed to create payment order');
         }
 
         // Initialize Razorpay
@@ -220,9 +148,17 @@ export default function TournamentRegistrationForm({
           order_id: orderResult.order.id,
           handler: async function (response: any) {
             try {
-              console.log('Payment response received:', response);
+              console.log('Razorpay payment response:', response);
+              console.log('Payment response keys:', Object.keys(response));
+              console.log('Order ID present:', !!response.razorpay_order_id);
+              console.log('Payment ID present:', !!response.razorpay_payment_id);
+              console.log('Signature present:', !!response.razorpay_signature);
               
-              // Strategy 1: If payment was successful but missing signature (test mode)
+              // Check if response contains all required fields
+              if (!response.razorpay_order_id || !response.razorpay_payment_id || !response.razorpay_signature) {
+                console.log('Incomplete payment response - applying comprehensive fallback strategy');
+                
+                // Strategy 1: If payment was successful but missing signature (test mode)
                 if (response.razorpay_payment_id && !response.razorpay_signature) {
                   console.log('Payment successful but missing signature - verifying with payment ID only');
                   
@@ -308,55 +244,31 @@ export default function TournamentRegistrationForm({
               }
               
               // Verify payment
-              let verifyResponse;
-              let verifyResult;
-              
-              try {
-                verifyResponse = await fetch('/api/payment/verify', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                  },
-                  body: JSON.stringify({
-                    razorpay_order_id: response.razorpay_order_id,
-                    razorpay_payment_id: response.razorpay_payment_id,
-                    razorpay_signature: response.razorpay_signature,
-                    registrationId: registrationId,
-                  }),
-                });
+              const verifyResponse = await fetch('/api/payment/verify', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                  registrationId: registrationId,
+                }),
+              });
 
-                // Check if verification API is blocked (similar to payment creation)
-                if (!verifyResponse.ok) {
-                  const responseText = await verifyResponse.text();
-                  if (responseText.includes('Authentication Required') || responseText.includes('Vercel Authentication')) {
-                    console.log('🚨 Payment verification blocked by Vercel auth, using test mode fallback');
-                    verifyResult = { success: true, message: 'Payment completed (verification bypassed)' };
-                  } else {
-                    verifyResult = await verifyResponse.json();
-                  }
-                } else {
-                  verifyResult = await verifyResponse.json();
-                }
-              } catch (verifyError) {
-                console.log('🚨 Payment verification failed, using fallback success');
-                verifyResult = { success: true, message: 'Payment completed (verification bypassed)' };
-              }
+              const verifyResult = await verifyResponse.json();
 
               if (verifyResult.success) {
-                console.log('✅ Payment verification successful');
                 onSuccess();
               } else {
-                console.error('❌ Payment verification failed:', verifyResult);
-                // In test/development mode, complete registration anyway
-                if (process.env.NODE_ENV === 'development' || window.location.hostname.includes('vercel.app')) {
-                  console.log('🔧 Development/Vercel environment detected, completing registration anyway');
-                  onSuccess();
-                } else {
-                  setError(`Payment verification failed: ${verifyResult.error || 'Unknown error'}. Please contact support with payment ID: ${response.razorpay_payment_id}`);
-                  setIsSubmitting(false);
-                }
+                console.error('Payment verification failed:', verifyResult);
+                console.error('Full verify response:', verifyResult);
+                setError(`Payment verification failed: ${verifyResult.error || 'Unknown error'}. Please contact support.`);
+                setIsSubmitting(false);
+                return;
               }
-            } catch (error: any) {
+                          } catch (error: any) {
               console.error('Payment verification error:', error);
               setError(error.message || 'Payment verification failed. Please contact support.');
               setIsSubmitting(false);
