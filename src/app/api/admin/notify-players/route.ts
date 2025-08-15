@@ -6,17 +6,34 @@ import { sendEmail, EmailTemplates } from '@/lib/resend';
 
 export async function POST(req: NextRequest) {
   try {
+    console.log('=== Notify Players API Called ===');
+    
     // Check if supabaseAdmin is available
     if (!supabaseAdmin) {
+      console.error('supabaseAdmin is null - missing SUPABASE_SERVICE_ROLE_KEY');
       return NextResponse.json({ error: 'Database configuration error' }, { status: 500 });
     }
+    console.log('✅ supabaseAdmin is available');
 
     // Check admin authentication
-    const session = await getServerSession(authOptions);
+    let session;
+    try {
+      session = await getServerSession(authOptions);
+      console.log('Session check result:', {
+        hasSession: !!session,
+        hasUser: !!session?.user,
+        userRole: session?.user?.role
+      });
+    } catch (sessionError) {
+      console.error('Session error:', sessionError);
+      return NextResponse.json({ error: 'Authentication error: ' + sessionError.message }, { status: 500 });
+    }
     
     if (!session?.user || session.user.role !== 'admin') {
+      console.log('❌ Access denied - not admin');
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
+    console.log('✅ Admin access verified');
 
     const { tournamentId, subject, message, sendToAll } = await req.json();
 
@@ -193,7 +210,11 @@ export async function POST(req: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Notify players API error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    console.error('❌ Notify players API error:', error);
+    console.error('Error stack:', error.stack);
+    return NextResponse.json({ 
+      error: 'Internal server error: ' + error.message,
+      details: error.stack?.split('\n').slice(0, 5).join('\n') // First 5 lines of stack trace
+    }, { status: 500 });
   }
 }
