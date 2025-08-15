@@ -15,6 +15,10 @@ const verifyPaymentSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    // Check if supabaseAdmin is available
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Database configuration error' }, { status: 500 });
+    }
     console.log('=== Payment Verification Request ===');
     
     // Check authentication
@@ -198,7 +202,7 @@ export async function POST(req: NextRequest) {
         setTimeout(() => reject(new Error('Registration update timeout')), 10000) // 10 second timeout
       );
       
-      const result = await Promise.race([updatePromise, timeoutPromise]);
+      const result = await Promise.race([updatePromise, timeoutPromise]) as any;
       updatedRegistration = result.data;
       updateError = result.error;
       

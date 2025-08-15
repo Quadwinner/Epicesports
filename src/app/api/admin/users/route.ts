@@ -5,6 +5,11 @@ import { supabaseAdmin } from '@/lib/supabase';
 
 export async function GET(req: NextRequest) {
   try {
+    // Check if supabaseAdmin is available
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Database configuration error' }, { status: 500 });
+    }
+
     // Check admin authentication
     const session = await getServerSession(authOptions);
     

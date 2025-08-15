@@ -58,14 +58,12 @@ export default function AdminDashboard() {
 
   // Handle redirects in useEffect to avoid render-time navigation
   useEffect(() => {
-    if (status === 'loading') return; // Don't redirect while loading
-    
-    if (status === 'unauthenticated') {
+    if (!session && status === 'unauthenticated') {
       router.push('/login?callbackUrl=/admin');
       return;
     }
 
-    if (session?.user?.role !== 'admin') {
+    if (session && session?.user?.role !== 'admin') {
       router.push('/');
       return;
     }

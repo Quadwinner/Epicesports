@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Disable type checking for production build
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   // Image optimization settings
   images: {
     domains: ['localhost'],

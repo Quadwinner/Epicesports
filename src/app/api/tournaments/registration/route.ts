@@ -8,6 +8,10 @@ import { supabaseAdmin } from '@/lib/supabase';
  */
 export async function POST(req: NextRequest) {
   try {
+    // Check if supabaseAdmin is available
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Database configuration error' }, { status: 500 });
+    }
     // Get the user from the session
     const session = await getServerSession(authOptions);
     

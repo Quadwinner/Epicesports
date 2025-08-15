@@ -45,7 +45,7 @@ export default function FixRegistrationsPage() {
     }
   };
 
-  if (status === 'loading') {
+  if (!session && status !== 'unauthenticated') {
     return <div>Loading...</div>;
   }
 

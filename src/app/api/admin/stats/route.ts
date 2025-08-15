@@ -5,6 +5,11 @@ import { supabaseAdmin } from '@/lib/supabase';
 
 export async function GET(req: NextRequest) {
   try {
+    // Check if supabaseAdmin is available
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Database configuration error' }, { status: 500 });
+    }
+
     // Check admin authentication
     const session = await getServerSession(authOptions);
     
@@ -42,7 +47,7 @@ export async function GET(req: NextRequest) {
       id: reg.id,
       action: 'registered for tournament',
       user: reg.player_name || 'Unknown Player',
-      tournament: reg.tournaments?.name || 'Unknown Tournament',
+      tournament: (reg.tournaments as any)?.name || 'Unknown Tournament',
       time: new Date(reg.created_at).toLocaleDateString()
     })) || [];
 

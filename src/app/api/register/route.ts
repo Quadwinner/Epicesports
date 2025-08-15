@@ -5,6 +5,10 @@ import bcrypt from 'bcryptjs';
 
 export async function POST(req: NextRequest) {
   try {
+    // Check if supabaseAdmin is available
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Database configuration error' }, { status: 500 });
+    }
     const { name, email, password, gamertag, primaryGame, bio, isOAuthUser } = await req.json();
 
     console.log('=== Registration Request ===');
@@ -76,7 +80,7 @@ export async function POST(req: NextRequest) {
       try {
         console.log('Finding OAuth user...');
         const { data: existingUser } = await supabaseAdmin.auth.admin.listUsers();
-        const oauthUser = existingUser.users.find(user => user.email === email);
+        const oauthUser = existingUser.users.find((user: any) => user.email === email);
         
         if (!oauthUser) {
           return NextResponse.json(

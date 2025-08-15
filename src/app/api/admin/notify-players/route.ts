@@ -6,6 +6,11 @@ import { sendEmail, EmailTemplates } from '@/lib/resend';
 
 export async function POST(req: NextRequest) {
   try {
+    // Check if supabaseAdmin is available
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Database configuration error' }, { status: 500 });
+    }
+
     // Check admin authentication
     const session = await getServerSession(authOptions);
     
@@ -19,7 +24,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Subject and message are required' }, { status: 400 });
     }
 
-    let players = [];
+    let players: { id: string; name: string; email: string }[] = [];
 
     if (sendToAll) {
       // Get all registered players
@@ -72,7 +77,7 @@ export async function POST(req: NextRequest) {
       message,
       tournament_id: tournamentId || null,
       sent_at: new Date().toISOString(),
-      sent_by: session.user.id,
+      sent_by: session.user?.id || 'admin',
       status: 'sent'
     }));
 
@@ -150,7 +155,7 @@ export async function POST(req: NextRequest) {
             player: player.name,
             email: player.email,
             status: 'sent',
-            messageId: emailResult.data?.id
+            messageId: (emailResult.data as any)?.id || 'unknown'
           });
         } else {
           failureCount++;
