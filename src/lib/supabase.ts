@@ -166,16 +166,27 @@ export async function createTournament(tournamentData: any) {
     // Transform camelCase keys to snake_case for the database
     const dbData = transformToSnakeCase(tournamentData);
     
+    // Filter out undefined/null values to avoid column errors
+    const cleanData = Object.fromEntries(
+      Object.entries(dbData).filter(([key, value]) => value !== undefined && value !== null)
+    );
+    
     // Add created_at timestamp if not present
     const dataWithTimestamp = {
-      ...dbData,
-      created_at: new Date().toISOString()
+      ...cleanData,
+      created_at: new Date().toISOString(),
+      // Add default values for common missing fields
+      organizer_name: cleanData.organizer_name || 'EpicEsports',
+      organizer_verified: cleanData.organizer_verified || false,
+      game_image: cleanData.game_image || '/images/tournaments-bg.jpg'
     };
     
     // Use the admin client with service role key to bypass RLS
     if (!supabaseAdmin) {
       throw new Error('Supabase admin client not available. Service role key might be missing.');
     }
+    
+    console.log('Creating tournament with data:', JSON.stringify(dataWithTimestamp, null, 2));
     
     const { data, error } = await supabaseAdmin
       .from(tournamentsTable)

@@ -1,7 +1,8 @@
 import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { NextAuthOptions } from 'next-auth';
-import { supabase } from './supabase';
+import { supabase, supabaseAdmin } from './supabase';
+import bcrypt from 'bcryptjs';
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -21,67 +22,91 @@ export const authOptions: NextAuthOptions = {
         }
 
         try {
-          console.log(`Attempting login for: ${credentials.email}`);
+          console.log(`🔐 Attempting login for: ${credentials.email}`);
           
-          // Check if user exists in Supabase Auth
-          const { data, error } = await supabase.auth.signInWithPassword({
-            email: credentials.email,
-            password: credentials.password,
-          });
+          // Method 1: Try Supabase Auth first (for users with auth accounts)
+          try {
+            console.log('📝 Trying Supabase Auth login...');
+            const { data, error } = await supabase.auth.signInWithPassword({
+              email: credentials.email,
+              password: credentials.password,
+            });
+            
+            if (!error && data.user) {
+              console.log('✅ Supabase Auth login successful');
+              
+              // Get profile data
+              const { data: playerProfileData } = await supabase
+                .from('player_profiles')
+                .select('*')
+                .eq('user_id', data.user.id)
+                .single();
+              
+              if (playerProfileData) {
+                console.log('✅ Found profile for Supabase Auth user');
+                return {
+                  id: data.user.id,
+                  name: playerProfileData.display_name || playerProfileData.username || data.user.email?.split('@')[0] || 'User',
+                  email: data.user.email,
+                  role: 'member',
+                  image: playerProfileData.avatar_url || ''
+                };
+              }
+            } else {
+              console.log('🔄 Supabase Auth failed, trying fallback authentication...');
+            }
+          } catch (authError) {
+            console.log('🔄 Supabase Auth error, trying fallback authentication...');
+          }
           
-          if (error) {
-            console.log('Supabase Auth login failed:', error.message);
+          // Method 2: Try fallback authentication (for users registered with fallback)
+          console.log('🔍 Checking fallback user authentication...');
+          
+          // Get user auth record
+          const { data: userAuthData, error: userAuthError } = await supabaseAdmin
+            .from('user_auth')
+            .select('*')
+            .eq('email', credentials.email)
+            .single();
+          
+          if (userAuthError || !userAuthData) {
+            console.log('❌ No authentication record found for this email');
             return null;
           }
           
-          if (!data.user) {
-            console.log('No user returned from Supabase Auth');
+          // Verify password
+          const isPasswordValid = await bcrypt.compare(credentials.password, userAuthData.password_hash);
+          
+          if (!isPasswordValid) {
+            console.log('❌ Invalid password for fallback user');
             return null;
           }
           
-          console.log('Supabase Auth login successful, retrieving profile data');
+          console.log('✅ Fallback authentication successful');
           
-          // First try player_profiles as that's the main profiles table we're using
-          const { data: playerProfileData, error: playerProfileError } = await supabase
+          // Get profile data using user_id
+          const { data: playerProfileData, error: profileError } = await supabaseAdmin
             .from('player_profiles')
             .select('*')
-            .or(`user_id.eq.${data.user.id},email.eq.${data.user.email}`)
+            .eq('user_id', userAuthData.user_id)
             .single();
           
-          if (!playerProfileError && playerProfileData) {
-            console.log('Found user in player_profiles table');
-            return {
-              id: data.user.id,
-              name: playerProfileData.display_name || playerProfileData.username || data.user.email?.split('@')[0] || 'User',
-              email: data.user.email,
-              role: playerProfileData.role || 'member',
-              image: playerProfileData.avatar_url || ''
-            };
+          if (profileError || !playerProfileData) {
+            console.log('❌ No profile found for fallback user');
+            return null;
           }
           
-          // If not found in player_profiles, try profiles
-          const { data: profileData, error: profileError } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('user_id', data.user.id)
-            .single();
+          console.log('✅ Found profile for fallback user');
+          return {
+            id: userAuthData.user_id,
+            name: playerProfileData.display_name || playerProfileData.username || credentials.email.split('@')[0] || 'User',
+            email: credentials.email,
+            role: 'member',
+            image: playerProfileData.avatar_url || ''
+          };
           
-          if (!profileError && profileData) {
-            console.log('Found user in profiles table');
-            return {
-              id: data.user.id,
-              name: profileData.display_name || profileData.username || data.user.email?.split('@')[0] || 'User',
-              email: data.user.email,
-              role: profileData.role || 'member',
-              image: profileData.avatar_url || ''
-            };
-          }
-          
-          // If no profile found, reject the login - user must register first
-          console.log('No profile found for authenticated user - registration required');
-          return null;
         } catch (error) {
-          console.error('Error in credential authorization:', error);
+          console.error('❌ Error in credential authorization:', error);
           return null;
         }
       }

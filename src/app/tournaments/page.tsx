@@ -58,7 +58,7 @@ export default function TournamentsPage() {
 
   // Initialize tournaments on mount
   useEffect(() => {
-    const fetchTournaments = async () => {
+    const fetchTournaments = async (retryCount = 0) => {
       try {
         setIsLoading(true);
         
@@ -81,24 +81,37 @@ export default function TournamentsPage() {
         
         // Make API call to fetch tournaments from our backend
         const response = await axios.get(`/api/tournaments?${queryParams.toString()}`, {
-          timeout: 10000, // 10 second timeout
+          timeout: 30000, // 30 second timeout (increased from 10s)
           headers: {
             'Content-Type': 'application/json',
           },
+          // Add retry logic for network issues
+          validateStatus: function (status) {
+            return status < 500; // Resolve only if the status code is less than 500
+          }
         });
         
         // Set fallback flag if data is mock data
         setIsFallbackData(response.data.isFallback || false);
         
         // Filter results by search query if provided
-        let filteredTournaments = response.data.tournaments;
+        let filteredTournaments = (response.data?.tournaments || []).filter((tournament: any) => 
+          tournament && 
+          tournament.name && 
+          typeof tournament.name === 'string'
+        );
         
         if (searchQuery.trim() !== '') {
           const query = searchQuery.toLowerCase().trim();
           filteredTournaments = filteredTournaments.filter((tournament: Tournament) => 
-            tournament.name.toLowerCase().includes(query) ||
-            tournament.game.toLowerCase().includes(query) ||
-            tournament.location.toLowerCase().includes(query)
+            tournament && 
+            tournament.name && 
+            tournament.game && 
+            tournament.location && (
+              tournament.name.toLowerCase().includes(query) ||
+              tournament.game.toLowerCase().includes(query) ||
+              tournament.location.toLowerCase().includes(query)
+            )
           );
         }
         
@@ -106,6 +119,13 @@ export default function TournamentsPage() {
         setError(null);
       } catch (err) {
         console.error('Error fetching tournaments:', err);
+        
+        // Retry logic for timeout errors
+        if (retryCount < 2 && (err.code === 'ECONNABORTED' || err.message.includes('timeout'))) {
+          console.log(`Retrying request (attempt ${retryCount + 1}/2)...`);
+          setTimeout(() => fetchTournaments(retryCount + 1), 2000); // Wait 2 seconds before retry
+          return;
+        }
         
         // Use fallback data if API fails
         const fallbackTournaments = [
@@ -404,7 +424,7 @@ export default function TournamentsPage() {
                 </motion.div>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-8">
-                  {tournaments.map((tournament, index) => (
+                  {tournaments.filter(tournament => tournament && tournament.name).map((tournament, index) => (
                     <motion.div 
                       key={tournament.id}
                       initial={{ opacity: 0, y: 30 }}
@@ -416,24 +436,24 @@ export default function TournamentsPage() {
                       {/* Tournament Image */}
                       <div className="relative h-48 overflow-hidden rounded-t-xl">
                         <Image
-                          src={tournament.gameImage}
-                          alt={tournament.game}
+                          src={tournament.gameImage || '/images/tournaments-bg.jpg'}
+                          alt={tournament.game || 'Tournament'}
                           fill
                           style={{ objectFit: "cover" }}
                           className="transition-transform duration-500 group-hover:scale-110"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent"></div>
                         <div className="absolute top-4 left-4 right-4 flex justify-between items-start">
-                          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusBadgeColor(tournament.status)}`}>
-                            {tournament.status.charAt(0).toUpperCase() + tournament.status.slice(1)}
+                          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusBadgeColor(tournament.status || 'upcoming')}`}>
+                            {tournament.status ? tournament.status.charAt(0).toUpperCase() + tournament.status.slice(1) : 'Upcoming'}
                           </span>
                           <div className="glass-effect px-3 py-1 rounded-full text-xs font-semibold border border-neon-blue/30">
-                            {tournament.game}
+                            {tournament.game || 'Game'}
                           </div>
                         </div>
                         <div className="absolute bottom-4 right-4">
                           <div className="glass-effect px-4 py-2 rounded-xl border border-neon-orange/30">
-                            <span className="text-neon-orange font-bold text-lg">{tournament.prizePool}</span>
+                            <span className="text-neon-orange font-bold text-lg">{tournament.prizePool || '₹0'}</span>
                           </div>
                         </div>
                       </div>
@@ -442,12 +462,12 @@ export default function TournamentsPage() {
                       <div className="p-6">
                         <div className="mb-4">
                           <h2 className="text-xl font-bold mb-2 text-white group-hover:text-neon-blue transition-colors">
-                            {tournament.name}
+                            {tournament.name || 'Tournament'}
                           </h2>
                           <div className="flex items-center text-sm text-gray-400">
                             <span className="mr-2">By</span>
-                            <span className="font-semibold text-white">{tournament.organizer.name}</span>
-                            {tournament.organizer.verified && (
+                            <span className="font-semibold text-white">{tournament.organizer?.name || 'Organizer'}</span>
+                            {tournament.organizer?.verified && (
                               <svg className="ml-1 w-4 h-4 text-neon-blue" fill="currentColor" viewBox="0 0 24 24">
                                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"></path>
                               </svg>

@@ -53,14 +53,31 @@ export async function GET(req: NextRequest) {
     const sortBy = searchParams.get('sortBy') || 'startDate';
     const featured = searchParams.get('featured') === 'true';
     
-    // Get tournaments from Supabase
-    const tournaments = await getTournaments({
-      game: game as string | null,
-      status: status as string | null,
-      teamSize: teamSize as string | null,
-      sortBy,
-      featured
-    });
+    // Get tournaments from Supabase with timeout handling
+    let tournaments;
+    try {
+      // Add a race condition with timeout to prevent hanging requests
+      const tournamentPromise = getTournaments({
+        game: game as string | null,
+        status: status as string | null,
+        teamSize: teamSize as string | null,
+        sortBy,
+        featured
+      });
+      
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Database timeout')), 15000) // 15 second timeout
+      );
+      
+      tournaments = await Promise.race([tournamentPromise, timeoutPromise]);
+    } catch (timeoutError) {
+      console.log('Database request timed out, using fallback data');
+      return NextResponse.json({ 
+        tournaments: fallbackTournaments, 
+        isFallback: true,
+        error: 'Database connection slow, showing sample data' 
+      });
+    }
     
     if (!tournaments || tournaments.length === 0) {
       // If no tournaments found in the database, return the fallback data
@@ -68,7 +85,20 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ tournaments: fallbackTournaments, isFallback: true });
     }
     
-    return NextResponse.json({ tournaments });
+    // Filter out any null/undefined tournaments and ensure all required fields exist
+    const validTournaments = tournaments.filter(tournament => 
+      tournament && 
+      tournament.name && 
+      tournament.game && 
+      tournament.organizer?.name
+    ).map(tournament => ({
+      ...tournament,
+      organizer: tournament.organizer || { name: 'Unknown', verified: false },
+      status: tournament.status || 'upcoming',
+      gameImage: tournament.gameImage || '/images/tournaments-bg.jpg'
+    }));
+    
+    return NextResponse.json({ tournaments: validTournaments });
   } catch (error: any) {
     console.error('Error fetching tournaments:', error);
     
