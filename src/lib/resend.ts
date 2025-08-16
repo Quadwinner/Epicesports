@@ -1,7 +1,7 @@
 import { Resend } from 'resend';
 
-// Initialize Resend with API key from environment
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Initialize Resend with API key from environment, with fallback for build time
+const resend = new Resend(process.env.RESEND_API_KEY || 'dummy-key-for-build');
 
 export interface SendEmailOptions {
   to: string[];
@@ -13,6 +13,12 @@ export interface SendEmailOptions {
 
 export async function sendEmail(options: SendEmailOptions) {
   try {
+    // Check if we have a valid API key
+    if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === 'dummy-key-for-build') {
+      console.warn('Resend API key not configured - email sending disabled');
+      return { success: false, error: 'Email service not configured' };
+    }
+
     const fromEmail = options.from || process.env.FROM_EMAIL || 'noreply@epicesports.com';
     
     const data = await resend.emails.send({
