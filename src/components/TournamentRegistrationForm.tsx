@@ -118,18 +118,18 @@ export default function TournamentRegistrationForm({
           });
         } catch (fetchError) {
           console.log('🚨 Fetch failed completely, using immediate fallback');
-          // Create immediate fallback if fetch fails
-          const fallbackOrderResult = {
-            success: true,
-            order: {
-              id: `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-              amount: (tournament?.registrationFee || 0) * 100,
-              currency: 'INR',
-              receipt: `receipt_${Date.now()}`
-            },
-            key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
-            isMock: false
-          };
+                     // Create immediate fallback if fetch fails
+           const fallbackOrderResult = {
+             success: true,
+             order: {
+               id: `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+               amount: (tournament?.registrationFee || 0) * 100,
+               currency: 'INR',
+               receipt: `receipt_${Date.now()}`
+             },
+             key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock',
+             isMock: true
+           };
           
           // Skip to payment logic directly
           orderResult = fallbackOrderResult;

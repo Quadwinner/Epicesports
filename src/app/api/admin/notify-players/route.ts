@@ -44,41 +44,57 @@ export async function POST(req: NextRequest) {
     let players: { id: string; name: string; email: string }[] = [];
 
     if (sendToAll) {
-      // Get all registered players
+      // Get all registered players from player_profiles
+      console.log('🔍 Fetching all players from player_profiles...');
       const { data: allPlayers, error } = await supabaseAdmin
         .from('player_profiles')
         .select(`
           id,
           display_name,
           username,
-          user_auth!inner(email)
+          email
         `)
-        .not('user_auth.email', 'is', null);
+        .not('email', 'is', null);
+
+      if (error) {
+        console.error('❌ Error fetching all players:', error);
+        return NextResponse.json({ error: 'Failed to fetch players: ' + error.message }, { status: 500 });
+      }
 
       players = allPlayers?.map(p => ({
         id: p.id,
-        name: p.display_name || p.username,
-        email: p.user_auth?.[0]?.email
+        name: p.display_name || p.username || 'Player',
+        email: p.email
       })) || [];
+
+      console.log(`✅ Found ${players.length} players to notify`);
 
     } else if (tournamentId) {
       // Get players registered for specific tournament
+      console.log(`🔍 Fetching players for tournament ${tournamentId}...`);
       const { data: tournamentPlayers, error } = await supabaseAdmin
         .from('registrations')
         .select(`
           id,
           player_name,
           email,
-          tournaments!inner(name)
+          team_name
         `)
         .eq('tournament_id', tournamentId)
         .in('status', ['pending', 'confirmed', 'registered']);
 
+      if (error) {
+        console.error('❌ Error fetching tournament players:', error);
+        return NextResponse.json({ error: 'Failed to fetch tournament players: ' + error.message }, { status: 500 });
+      }
+
       players = tournamentPlayers?.map(p => ({
         id: p.id,
-        name: p.player_name,
+        name: p.player_name || p.team_name || 'Player',
         email: p.email
       })) || [];
+
+      console.log(`✅ Found ${players.length} tournament players to notify`);
     }
 
     if (players.length === 0) {
@@ -98,39 +114,40 @@ export async function POST(req: NextRequest) {
       status: 'sent'
     }));
 
-    // Create notifications table if it doesn't exist
+    // Check if player_notifications table exists
     try {
-      await supabaseAdmin.rpc('exec', {
-        sql: `
-          CREATE TABLE IF NOT EXISTS player_notifications (
-            id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
-            player_id text,
-            player_email text,
-            player_name text,
-            subject text,
-            message text,
-            tournament_id uuid,
-            sent_at timestamp with time zone DEFAULT now(),
-            sent_by text,
-            status text DEFAULT 'sent',
-            created_at timestamp with time zone DEFAULT now()
-          );
-        `
-      });
-    } catch (createError) {
-      console.log('Notifications table may already exist');
+      const { data: tableCheck } = await supabaseAdmin
+        .from('player_notifications')
+        .select('id')
+        .limit(1);
+      
+      if (!tableCheck) {
+        console.log('player_notifications table exists');
+      }
+    } catch (tableError) {
+      console.error('❌ player_notifications table does not exist. Please run the SQL script first.');
+      return NextResponse.json({ 
+        error: 'Database setup required. Please run the create_notifications_table.sql script in your Supabase dashboard first.',
+        details: 'The player_notifications table is missing from your database.'
+      }, { status: 500 });
     }
 
     // Insert notifications
+    console.log(`📝 Inserting ${notifications.length} notifications into database...`);
     const { data: insertedNotifications, error: insertError } = await supabaseAdmin
       .from('player_notifications')
       .insert(notifications)
       .select();
 
     if (insertError) {
-      console.error('Error inserting notifications:', insertError);
-      return NextResponse.json({ error: 'Failed to send notifications' }, { status: 500 });
+      console.error('❌ Error inserting notifications:', insertError);
+      return NextResponse.json({ 
+        error: 'Failed to save notifications to database',
+        details: insertError.message 
+      }, { status: 500 });
     }
+
+    console.log(`✅ Successfully saved ${insertedNotifications?.length || 0} notifications to database`);
 
     // Send actual emails using Resend
     const emailResults = [];
@@ -159,6 +176,7 @@ export async function POST(req: NextRequest) {
         );
 
         // Send email
+        console.log(`📧 Sending email to ${player.email}...`);
         const emailResult = await sendEmail({
           to: [player.email],
           subject: emailTemplate.subject,
@@ -168,6 +186,7 @@ export async function POST(req: NextRequest) {
 
         if (emailResult.success) {
           successCount++;
+          console.log(`✅ Email sent successfully to ${player.email}`);
           emailResults.push({
             player: player.name,
             email: player.email,
@@ -176,6 +195,7 @@ export async function POST(req: NextRequest) {
           });
         } else {
           failureCount++;
+          console.error(`❌ Failed to send email to ${player.email}:`, emailResult.error);
           emailResults.push({
             player: player.name,
             email: player.email,
@@ -186,16 +206,19 @@ export async function POST(req: NextRequest) {
 
       } catch (emailError) {
         failureCount++;
-        console.error(`Failed to send email to ${player.email}:`, emailError);
+        console.error(`❌ Exception while sending email to ${player.email}:`, emailError);
         emailResults.push({
           player: player.name,
           email: player.email,
           status: 'failed',
-          error: emailError
+          error: emailError instanceof Error ? emailError.message : 'Unknown error'
         });
       }
     }
 
+    console.log(`🎉 Email notification process completed!`);
+    console.log(`📊 Summary: ${successCount} successful, ${failureCount} failed out of ${players.length} total`);
+    
     return NextResponse.json({
       success: true,
       message: `Emails sent to ${successCount} players. ${failureCount} failed.`,
