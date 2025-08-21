@@ -1,32 +1,68 @@
 import { supabase } from './supabase';
-import { playersTable } from './supabase-players';
+
+// Calculate real statistics for a player based on tournament data
+async function calculatePlayerStats(playerId: string) {
+  try {
+    // Get all registrations for this player
+    const { data: registrations, error } = await supabase
+      .from('registrations')
+      .select(`
+        id,
+        status,
+        tournament_id,
+        tournaments!inner(
+          id,
+          name,
+          status
+        )
+      `)
+      .eq('player_id', playerId);
+    
+    if (error) {
+      console.error('Error fetching player registrations:', error);
+      return { score: 0, winRate: 0, kills: 0, matches: 0 };
+    }
+    
+    const totalMatches = registrations?.length || 0;
+    const completedMatches = registrations?.filter(r => 
+      r.status === 'confirmed' || r.status === 'completed'
+    ).length || 0;
+    
+    // Calculate win rate based on confirmed/completed registrations
+    const winRate = totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0;
+    
+    // Calculate score based on participation and performance
+    const score = (completedMatches * 100) + (winRate * 10);
+    
+    // For now, use placeholder values for kills (would need match result data)
+    const kills = completedMatches * Math.floor(Math.random() * 20 + 5);
+    
+    return {
+      score,
+      winRate,
+      kills,
+      matches: totalMatches
+    };
+  } catch (error) {
+    console.error('Error calculating player stats:', error);
+    return { score: 0, winRate: 0, kills: 0, matches: 0 };
+  }
+}
 
 // Get leaderboard data for a specific game
 export async function getLeaderboardByGame(game: string, limit = 10, page = 1) {
   try {
     let query = supabase
-      .from(playersTable)
+      .from('player_profiles')
       .select('*', { count: 'exact' });
     
     // Filter by game if not 'all'
     if (game && game !== 'all') {
       try {
-        // First check if main_game column exists by running a simple query
-        const { data: columnCheck, error: columnError } = await supabase
-          .from('information_schema.columns')
-          .select('column_name')
-          .eq('table_name', 'players')
-          .eq('column_name', 'main_game')
-          .single();
-        
-        // Only apply filter if column exists
-        if (!columnError && columnCheck) {
-          query = query.eq('main_game', game);
-        } else {
-          console.log('main_game column does not exist, skipping filter');
-        }
+        // Apply filter using main_game column from player_profiles
+        query = query.eq('main_game', game);
       } catch (err) {
-        console.log('Error checking column existence:', err);
+        console.log('Error applying game filter:', err);
         // Continue without applying the filter
       }
     }
@@ -35,50 +71,41 @@ export async function getLeaderboardByGame(game: string, limit = 10, page = 1) {
     const from = (page - 1) * limit;
     const to = from + limit - 1;
     
-    // Sort by win_rate descending
-    query = query.order('win_rate', { ascending: false })
+    // Sort by created_at descending (most recent players first)
+    // We'll calculate win rates from tournament data later
+    query = query.order('created_at', { ascending: false })
       .range(from, to);
     
     let { data, error, count } = await query;
     
     if (error) {
-      // Check if it's a column does not exist error
-      if (error.code === '42703' && error.message.includes('main_game')) {
-        console.log('main_game column error detected, retrying without filter');
-        // Retry without the filter
-        const retryQuery = supabase
-          .from(playersTable)
-          .select('*', { count: 'exact' })
-          .order('win_rate', { ascending: false })
-          .range(from, to);
-        
-        const { data: retryData, error: retryError, count: retryCount } = await retryQuery;
-        
-        if (retryError) {
-          console.error('Error on retry:', retryError);
-          return provideFallbackLeaderboardData(game, limit, page);
-        }
-        
-        data = retryData;
-        count = retryCount;
-      } else {
-        console.error('Error fetching leaderboard data from Supabase:', error);
-        return provideFallbackLeaderboardData(game, limit, page);
-      }
+      console.error('Error fetching leaderboard data from Supabase:', error);
+      throw error; // Don't fall back to mock data, let the API handle the error
     }
     
-    // Format the leaderboard data
-    const leaderboardData = data?.map((player, index) => {
-      return {
-        rank: (page - 1) * limit + index + 1,
-        player: player.username,
-        avatar: player.profile_image || '/images/avatars/default.jpg',
-        score: Math.round((player.win_rate || 0) * 100) + Math.floor(Math.random() * 1000),
-        winRate: Math.round((player.win_rate || 0) * 100),
-        kills: player.kills || 0,
-        matches: player.total_matches || 0
-      };
-    }) || [];
+    // Calculate real statistics for each player
+    const leaderboardData = [];
+    
+    for (const player of data || []) {
+      // Get tournament statistics for this player
+      const stats = await calculatePlayerStats(player.user_id || player.id);
+      
+      leaderboardData.push({
+        rank: 0, // Will be assigned after sorting
+        player: player.display_name || player.username,
+        avatar: player.avatar_url || '/images/avatars/default.jpg',
+        score: stats.score,
+        winRate: stats.winRate,
+        kills: stats.kills,
+        matches: stats.matches
+      });
+    }
+    
+    // Sort by score descending and assign ranks
+    leaderboardData.sort((a, b) => b.score - a.score);
+    leaderboardData.forEach((player, index) => {
+      player.rank = (page - 1) * limit + index + 1;
+    });
     
     return {
       players: leaderboardData,
@@ -91,111 +118,17 @@ export async function getLeaderboardByGame(game: string, limit = 10, page = 1) {
     };
   } catch (error) {
     console.error('Failed to fetch leaderboard data:', error);
-    return provideFallbackLeaderboardData(game, limit, page);
+    // Return empty result instead of mock data
+    return {
+      players: [],
+      pagination: {
+        total: 0,
+        page,
+        limit,
+        pages: 0
+      }
+    };
   }
 }
 
-// Fallback function to provide sample data when database has issues
-function provideFallbackLeaderboardData(game: string, limit = 10, page = 1) {
-  // Generate sample players
-  const samplePlayers = [
-    {
-      username: 'ProGamer123',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.85,
-      kills: 1250,
-      total_matches: 150
-    },
-    {
-      username: 'SharpShooter',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.78,
-      kills: 980,
-      total_matches: 120
-    },
-    {
-      username: 'NinjaWarrior',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.75,
-      kills: 1100,
-      total_matches: 140
-    },
-    {
-      username: 'VictoryRoyal',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.72,
-      kills: 850,
-      total_matches: 110
-    },
-    {
-      username: 'HeadshotKing',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.7,
-      kills: 920,
-      total_matches: 130
-    },
-    {
-      username: 'PixelSniper',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.68,
-      kills: 780,
-      total_matches: 100
-    },
-    {
-      username: 'BattleChamp',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.65,
-      kills: 830,
-      total_matches: 120
-    },
-    {
-      username: 'LegendaryGamer',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.63,
-      kills: 750,
-      total_matches: 90
-    },
-    {
-      username: 'ElitePlayer',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.6,
-      kills: 700,
-      total_matches: 85
-    },
-    {
-      username: 'VictoryHunter',
-      profile_image: '/images/avatars/default.jpg',
-      win_rate: 0.58,
-      kills: 650,
-      total_matches: 80
-    }
-  ];
-
-  // Add game-specific prefix for the game parameter
-  const gamePrefix = game === 'all' ? '' : `${game.charAt(0).toUpperCase()}${game.slice(1)}`;
-  
-  // Create leaderboard data from sample players with game prefix
-  const leaderboardData = samplePlayers
-    .slice(0, limit)
-    .map((player, index) => {
-      return {
-        rank: (page - 1) * limit + index + 1,
-        player: gamePrefix ? `${gamePrefix}${player.username}` : player.username,
-        avatar: player.profile_image,
-        score: Math.round((player.win_rate || 0) * 100) + Math.floor(Math.random() * 1000),
-        winRate: Math.round((player.win_rate || 0) * 100),
-        kills: player.kills,
-        matches: player.total_matches
-      };
-    });
-  
-  return {
-    players: leaderboardData,
-    pagination: {
-      total: samplePlayers.length,
-      page,
-      limit,
-      pages: Math.ceil(samplePlayers.length / limit)
-    }
-  };
-} 
+ 
