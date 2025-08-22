@@ -28,79 +28,43 @@ export default function AboutPage() {
       name: 'Shubham Kushwaha',
       role: 'Founder & CEO',
       image: '/images/team/shubham.jpg',
-      bio: 'Passionate gamer and entrepreneur with a vision to elevate the Indian esports scene to global standards.',
+      bio: 'Passionate gamer and entrepreneur with a vision to elevate the Indian esports scene to global standards. Full-stack developer specializing in blockchain, web3, and decentralized technologies.',
       gradient: 'from-blue-500 to-purple-500',
       social: {
-        linkedin: 'https://linkedin.com/',
-        twitter: 'https://twitter.com/',
-      }
-    },
-    {
-      id: 2,
-      name: 'Rajat Verma',
-      role: 'Tournament Director',
-      image: '/images/team/team-member-2.jpg',
-      bio: 'Experienced tournament organizer with over 5 years of experience managing competitive gaming events.',
-      gradient: 'from-green-500 to-teal-500',
-      social: {
-        linkedin: 'https://linkedin.com/',
-        twitter: 'https://twitter.com/',
-      }
-    },
-    {
-      id: 3,
-      name: 'Priya Singh',
-      role: 'Community Manager',
-      image: '/images/team/team-member-3.jpg',
-      bio: 'Dedicated to building and nurturing gaming communities across India with a focus on inclusivity.',
-      gradient: 'from-pink-500 to-red-500',
-      social: {
-        linkedin: 'https://linkedin.com/',
-        twitter: 'https://twitter.com/',
-      }
-    },
-    {
-      id: 4,
-      name: 'Aditya Kumar',
-      role: 'Technical Lead',
-      image: '/images/team/team-member-4.jpg',
-      bio: 'Full-stack developer with expertise in creating seamless gaming platforms and tournament systems.',
-      gradient: 'from-yellow-500 to-orange-500',
-      social: {
-        linkedin: 'https://linkedin.com/',
-        twitter: 'https://twitter.com/',
+        linkedin: 'https://www.linkedin.com/in/shubham-kushwaha-038940249/',
+        github: 'https://github.com/Quadwinner',
       }
     }
   ];
 
   const stats = [
-    { value: '50K+', label: 'Players Engaged', icon: '👥', gradient: 'from-blue-500 to-purple-500' },
-    { value: '500+', label: 'Tournaments Hosted', icon: '🏆', gradient: 'from-yellow-500 to-orange-500' },
-    { value: '25+', label: 'Partner Colleges', icon: '🎓', gradient: 'from-green-500 to-teal-500' },
-    { value: '₹50L+', label: 'Prize Pool Distributed', icon: '💰', gradient: 'from-pink-500 to-red-500' },
+    { value: '1k+', label: 'Players Engaged', icon: '👥', gradient: 'from-blue-500 to-purple-500' },
+    { value: '5+', label: 'Tournaments Hosted', icon: '🏆', gradient: 'from-yellow-500 to-orange-500' },
+    { value: '10+', label: 'Partner Colleges', icon: '🎓', gradient: 'from-green-500 to-teal-500' },
+    { value: '₹2L+', label: 'Prize Pool Distributed', icon: '💰', gradient: 'from-pink-500 to-red-500' },
   ];
 
   const milestones = [
     {
-      year: '2023',
+      year: '2025',
       title: 'Platform Launch',
       description: 'EpicEsports India officially launched with our first major tournament.',
       icon: '🚀'
     },
     {
-      year: '2023',
+      year: '2025',
       title: 'Community Growth',
       description: 'Reached 10,000+ registered players and hosted 50+ tournaments.',
       icon: '📈'
     },
     {
-      year: '2024',
+      year: '2025',
       title: 'College Partnerships',
       description: 'Partnered with 25+ colleges across India for inter-college tournaments.',
       icon: '🤝'
     },
     {
-      year: '2024',
+      year: '2026',
       title: 'Future Vision',
       description: 'Expanding to become India\'s premier esports platform.',
       icon: '🎯'
@@ -163,9 +127,9 @@ export default function AboutPage() {
                 transition={{ duration: 0.6, delay: 0.3 }}
               >
                 {[
-                  { label: 'Founded', count: '2023', icon: '🎯' },
-                  { label: 'Team Members', count: '25+', icon: '👥' },
-                  { label: 'Active Users', count: '50K+', icon: '🎮' },
+                  { label: 'Founded', count: '2025', icon: '🎯' },
+                  { label: 'Team Members', count: '1', icon: '👥' },
+                  { label: 'Active Users', count: 'counting...', icon: '🎮' },
                 ].map((stat, index) => (
                   <div key={index} className="glass-effect px-6 py-3 rounded-xl border border-neon-blue/20">
                     <span className="text-2xl mr-2">{stat.icon}</span>
@@ -324,7 +288,7 @@ export default function AboutPage() {
               </p>
             </motion.div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-8 max-w-2xl mx-auto">
               {teamMembers.map((member, index) => (
                 <motion.div 
                   key={member.id} 
@@ -367,13 +331,13 @@ export default function AboutPage() {
                         </svg>
                       </a>
                       <a 
-                        href={member.social.twitter} 
+                        href={member.social.github} 
                         target="_blank" 
                         rel="noopener noreferrer" 
                         className="w-8 h-8 glass-effect rounded-lg flex items-center justify-center text-gray-300 hover:text-neon-blue transition-colors border border-neon-blue/20 hover:border-neon-blue/50"
                       >
                         <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M8.29 20.251c7.547 0 11.675-6.253 11.675-11.675 0-.178 0-.355-.012-.53A8.348 8.348 0 0022 5.92a8.19 8.19 0 01-2.357.646 4.118 4.118 0 001.804-2.27 8.224 8.224 0 01-2.605.996 4.107 4.107 0 00-6.993 3.743 11.65 11.65 0 01-8.457-4.287 4.106 4.106 0 001.27 5.477A4.072 4.072 0 012.8 9.713v.052a4.105 4.105 0 003.292 4.022 4.095 4.095 0 01-1.853.07 4.108 4.108 0 003.834 2.85A8.233 8.233 0 012 18.407a11.616 11.616 0 006.29 1.84" />
+                          <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
                         </svg>
                       </a>
                     </div>

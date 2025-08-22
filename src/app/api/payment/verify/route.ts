@@ -39,6 +39,10 @@ export async function POST(req: NextRequest) {
 
     // Parse and validate request body
     const body = await req.json();
+    // If coming from Razorpay Payment Page without payment_id, synthesize one in test mode
+    if (body && body.testMode && !body.razorpay_payment_id) {
+      body.razorpay_payment_id = `pp_${Date.now()}`;
+    }
     console.log('Payment verification request body:', body);
     
     const result = verifyPaymentSchema.safeParse(body);
@@ -62,37 +66,41 @@ export async function POST(req: NextRequest) {
       testMode,
     } = result.data;
 
-    // If no registration ID provided, try to find it by looking for recent registrations
+    // If no registration ID provided, try to find it by looking for recent registrations for this user
     let finalRegistrationId = registrationId;
     
     if (!finalRegistrationId) {
-      console.log('No registration ID provided, searching by user session...');
-      
-      // Find the most recent registration for this user for a paid tournament
+      console.log('No registration ID provided, searching latest pending by user...');
+
       if (!supabaseAdmin) {
         return NextResponse.json(
           { error: 'Database configuration error' },
           { status: 500 }
         );
       }
-      
-      const { data: recentRegistrations, error: searchError } = await supabaseAdmin
+
+      // Prefer user_id match, fallback to email
+      const userIdentifier = session.user?.id ? { column: 'user_id', value: session.user.id } : { column: 'email', value: session.user?.email };
+
+      if (!userIdentifier.value) {
+        return NextResponse.json(
+          { error: 'Cannot identify user for verification' },
+          { status: 400 }
+        );
+      }
+
+      const { data: recentRegistration, error: searchError } = await supabaseAdmin
         .from('registrations')
-        .select('id, tournament_id, tournaments!inner(registration_fee)')
+        .select('id')
+        .eq(userIdentifier.column as any, userIdentifier.value as any)
         .eq('payment_status', 'pending')
         .order('created_at', { ascending: false })
-        .limit(5);
-        
-      if (!searchError && recentRegistrations && recentRegistrations.length > 0) {
-        // Find the most recent paid tournament registration
-        const paidRegistration = recentRegistrations.find(reg => 
-          reg.tournaments && (reg.tournaments as any).registration_fee > 0
-        );
-        
-        if (paidRegistration) {
-          finalRegistrationId = paidRegistration.id;
-          console.log('Found registration ID:', finalRegistrationId);
-        }
+        .limit(1)
+        .maybeSingle();
+
+      if (!searchError && recentRegistration?.id) {
+        finalRegistrationId = recentRegistration.id;
+        console.log('Found registration ID:', finalRegistrationId);
       }
     }
 
@@ -152,7 +160,8 @@ export async function POST(req: NextRequest) {
           .from('registrations')
           .update({
             payment_status: 'paid',
-            transaction_id: razorpay_payment_id
+            transaction_id: razorpay_payment_id,
+            razorpay_payment_id: razorpay_payment_id
           })
           .eq('id', finalRegistrationId)
           .select()
@@ -255,6 +264,32 @@ export async function POST(req: NextRequest) {
     console.log('Payment confirmed - tournament team count will be updated automatically on next view');
 
     console.log('Payment verified and registration confirmed:', finalRegistrationId);
+
+    // Recalculate and update tournament current_teams immediately
+    try {
+      const { data: regRow } = await supabaseAdmin
+        .from('registrations')
+        .select('tournament_id')
+        .eq('id', finalRegistrationId)
+        .single();
+
+      if (regRow?.tournament_id) {
+        const { count } = await supabaseAdmin
+          .from('registrations')
+          .select('id', { count: 'exact', head: true })
+          .eq('tournament_id', regRow.tournament_id)
+          .eq('payment_status', 'paid');
+
+        if (typeof count === 'number') {
+          await supabaseAdmin
+            .from('tournaments')
+            .update({ current_teams: count })
+            .eq('id', regRow.tournament_id);
+        }
+      }
+    } catch (teamErr) {
+      console.error('Failed to update tournament team count:', teamErr);
+    }
 
     return NextResponse.json({
       success: true,

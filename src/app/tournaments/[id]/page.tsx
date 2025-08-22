@@ -42,6 +42,7 @@ type Tournament = {
   }[];
   registrationFee: number;
   streamLink?: string;
+  bannerImage?: string; // Added bannerImage to type
 };
 
 export default function TournamentDetailsPage() {
@@ -329,9 +330,10 @@ export default function TournamentDetailsPage() {
             >
               <div className="relative h-64 lg:h-80 w-full rounded-2xl overflow-hidden border-2 border-neon-blue/30 glow-animation">
                 <Image 
-                  src={tournament.gameImage || "/images/tournaments-bg.jpg"}
-                  alt={tournament.game || "Tournament"}
+                  src={tournament.bannerImage || tournament.gameImage || "/images/tournaments-bg.jpg"}
+                  alt={tournament.name || "Tournament"}
                   fill
+                  unoptimized={Boolean(tournament.bannerImage && tournament.bannerImage.startsWith('http'))}
                   className="object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>

@@ -8,6 +8,45 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 
+function CredentialsList() {
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch('/api/member/my-credentials', { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed');
+        setItems(data.notifications || []);
+      } catch (e: any) {
+        setError(e.message || 'Failed to load');
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  if (loading) return <div className="text-gray-400 text-sm">Loading…</div>;
+  if (error) return <div className="text-red-400 text-sm">{error}</div>;
+  if (!items.length) return <div className="text-gray-500 text-sm">No credentials yet.</div>;
+
+  return (
+    <div className="space-y-3">
+      {items.map((n) => (
+        <div key={n.id} className="bg-dark-900 border border-neon-blue/20 rounded-lg p-3">
+          <div className="text-sm text-neon-blue font-semibold">{n.subject || 'Credentials'}</div>
+          <div className="text-white whitespace-pre-wrap text-sm mt-1">{n.message}</div>
+          <div className="text-gray-500 text-xs mt-2">{n.sent_at ? new Date(n.sent_at).toLocaleString() : ''}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function MemberDashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -138,6 +177,9 @@ export default function MemberDashboard() {
     winRate: profileData?.totalMatches ? Math.round((profileData.matchesWon / profileData.totalMatches) * 100) : 0,
     tournaments: profileData?.totalTournaments || 0
   };
+
+  // Determine admin based on session token or fetched profile
+  const isAdmin = ((session?.user as any)?.role === 'admin') || (profileData?.role === 'admin');
 
   // Get recent tournament registrations
   const recentTournaments = tournamentHistory
@@ -607,20 +649,96 @@ export default function MemberDashboard() {
               transition={{ duration: 0.5 }}
             >
               <h2 className="section-title">My Teams</h2>
-              
-              <div className="text-center py-16 glass-effect rounded-xl border border-neon-blue/20">
-                <div className="text-8xl mb-6">👥</div>
-                <p className="text-2xl text-white mb-4">Team Management Coming Soon!</p>
-                <p className="text-gray-400 mb-8 max-w-2xl mx-auto leading-relaxed">
-                  You'll be able to create and join teams, manage team members, and participate in tournaments as a team.
-                </p>
-                <Link 
-                  href="/tournaments"
-                  className="btn-gaming"
-                >
-                  Browse Tournaments
-                </Link>
+
+              {/* Quick action: Send Credentials to registered players (admin only) */}
+              {isAdmin && (
+              <div className="glass-effect p-4 mb-6 rounded-xl border border-neon-blue/30">
+                <div className="flex flex-col md:flex-row md:items-end gap-3">
+                  <div className="flex-1">
+                    <label className="block text-sm text-gray-400 mb-1">Registration ID</label>
+                    <input id="cred-reg-id" className="w-full bg-dark-900 border border-neon-blue/20 rounded-lg px-3 py-2 text-white" placeholder="registration UUID" />
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-sm text-gray-400 mb-1">To Email (optional)</label>
+                    <input id="cred-email" className="w-full bg-dark-900 border border-neon-blue/20 rounded-lg px-3 py-2 text-white" placeholder="player@example.com" />
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-sm text-gray-400 mb-1">Tournament ID (for Send To All)</label>
+                    <input id="cred-tournament-id" className="w-full bg-dark-900 border border-neon-blue/20 rounded-lg px-3 py-2 text-white" placeholder="tournament UUID" />
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <label className="block text-sm text-gray-400 mb-1">Message</label>
+                  <textarea id="cred-message" className="w-full bg-dark-900 border border-neon-blue/20 rounded-lg px-3 py-2 text-white" rows={3} placeholder={`Room ID: XXXX\nPassword: YYYY\nBe ready at 8:45 PM.`}></textarea>
+                </div>
+                <div className="mt-3 flex gap-3">
+                  <button
+                    className="btn-gaming"
+                    onClick={async () => {
+                      const regId = (document.getElementById('cred-reg-id') as HTMLInputElement)?.value?.trim();
+                      const email = (document.getElementById('cred-email') as HTMLInputElement)?.value?.trim();
+                      const msg = (document.getElementById('cred-message') as HTMLTextAreaElement)?.value?.trim();
+                      if (!regId && !email) {
+                        alert('Provide at least Registration ID or Email');
+                        return;
+                      }
+                      try {
+                        const res = await fetch('/api/member/send-credentials', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ registrationId: regId || undefined, toEmail: email || undefined, message: msg || undefined })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Failed');
+                        alert(`Credentials sent to ${data.to}`);
+                      } catch (e: any) {
+                        console.error('Send single credentials error:', e);
+                        alert(e.message || 'Failed to send');
+                      }
+                    }}
+                  >
+                    Send Credentials
+                  </button>
+                  <button
+                    className="btn-gaming"
+                    onClick={async () => {
+                      const tournamentId = (document.getElementById('cred-tournament-id') as HTMLInputElement)?.value?.trim();
+                      const msg = (document.getElementById('cred-message') as HTMLTextAreaElement)?.value?.trim();
+                      if (!tournamentId) {
+                        alert('Enter Tournament ID');
+                        return;
+                      }
+                      try {
+                        const res = await fetch('/api/member/send-credentials/bulk', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ tournamentId, message: msg || undefined, statusFilter: ['paid', 'confirmed'] })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Failed');
+                        alert(`Sent to ${data.sent}/${data.total} players`);
+                      } catch (e: any) {
+                        console.error('Send bulk credentials error:', e);
+                        alert(e.message || 'Failed to send');
+                      }
+                    }}
+                  >
+                    Send To All (Paid/Confirmed)
+                  </button>
+                  <Link href="/tournaments" className="btn-gaming-outline">Browse Tournaments</Link>
+                </div>
               </div>
+              )}
+
+              {/* Member credential inbox */}
+              {!isAdmin && (
+                <div className="glass-effect p-4 mb-6 rounded-xl border border-neon-blue/30">
+                  <h3 className="text-white font-semibold mb-2">Your Received Credentials</h3>
+                  <CredentialsList />
+                </div>
+              )}
+
+              <div className="text-gray-400 text-sm">Team management UI coming soon.</div>
             </motion.div>
           )}
           

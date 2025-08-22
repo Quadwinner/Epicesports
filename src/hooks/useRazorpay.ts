@@ -108,6 +108,13 @@ export const useRazorpay = ({ onSuccess, onError, onDismiss }: UseRazorpayParams
       return;
     }
 
+    // If a Razorpay Payment Page URL is configured, redirect directly
+    const paymentPageUrl = process.env.NEXT_PUBLIC_RAZORPAY_PAYMENT_PAGE_URL;
+    if (typeof window !== 'undefined' && paymentPageUrl) {
+      window.location.href = paymentPageUrl;
+      return;
+    }
+
     setIsLoading(true);
 
     try {

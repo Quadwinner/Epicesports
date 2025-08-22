@@ -85,7 +85,8 @@ const transformTournamentFromDB = (tournament: Record<string, any>): Record<stri
     id: tournament.id,
     name: tournament.name,
     game: tournament.game,
-    gameImage: tournament.game_image || tournament.banner_image || '/images/tournaments-bg.jpg',
+    gameImage: tournament.game_image || '/images/tournaments-bg.jpg',
+    bannerImage: tournament.banner_image || tournament.game_image || '/images/tournaments-bg.jpg',
     startDate: tournament.start_date,
     endDate: tournament.end_date,
     registrationDeadline: tournament.registration_deadline,
@@ -102,7 +103,7 @@ const transformTournamentFromDB = (tournament: Record<string, any>): Record<stri
     isPublic: tournament.is_public !== false,
     organizer: organizer,
     // Add any missing fields with defaults
-    bannerImage: tournament.banner_image || '/images/tournaments-bg.jpg'
+    bannerImage: tournament.banner_image || tournament.game_image || '/images/tournaments-bg.jpg'
   };
   
   return transformed;

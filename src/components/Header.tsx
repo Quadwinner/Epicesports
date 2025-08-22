@@ -4,6 +4,7 @@ import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSession, signOut } from 'next-auth/react';
+import { usePathname } from 'next/navigation';
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -12,6 +13,13 @@ const Header = () => {
   const [hidden, setHidden] = useState(false);
   const [lastScrollY, setLastScrollY] = useState(0);
   const { data: session } = useSession();
+  const pathname = usePathname();
+
+  // Close dropdowns when route changes
+  useEffect(() => {
+    setIsMenuOpen(false);
+    setUserMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -177,26 +185,29 @@ const Header = () => {
                         <p className="text-sm text-gray-400">{session.user?.email}</p>
                       </div>
                       
-                      <Link href="/member" className="flex items-center px-4 py-3 text-sm text-gray-200 hover:bg-white/10 transition-colors">
+                      <Link href="/member" className="flex items-center px-4 py-3 text-sm text-gray-200 hover:bg-white/10 transition-colors" onClick={() => setUserMenuOpen(false)}>
                         <span className="mr-3">📊</span>
                         Member Dashboard
                       </Link>
                       
                       {session.user?.role === 'admin' && (
-                        <Link href="/admin" className="flex items-center px-4 py-3 text-sm text-gray-200 hover:bg-white/10 transition-colors">
+                        <Link href="/admin" className="flex items-center px-4 py-3 text-sm text-gray-200 hover:bg-white/10 transition-colors" onClick={() => setUserMenuOpen(false)}>
                           <span className="mr-3">⚙️</span>
                           Admin Dashboard
                         </Link>
                       )}
                       
-                      <Link href="/account" className="flex items-center px-4 py-3 text-sm text-gray-200 hover:bg-white/10 transition-colors">
+                      <Link href="/account" className="flex items-center px-4 py-3 text-sm text-gray-200 hover:bg-white/10 transition-colors" onClick={() => setUserMenuOpen(false)}>
                         <span className="mr-3">👤</span>
                         Account Settings
                       </Link>
                       
                       <div className="border-t border-gray-700 mt-2">
                         <button 
-                          onClick={handleSignOut}
+                          onClick={() => {
+                            handleSignOut();
+                            setUserMenuOpen(false);
+                          }}
                           className="flex items-center w-full px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
                         >
                           <span className="mr-3">🚪</span>

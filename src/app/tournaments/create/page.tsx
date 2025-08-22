@@ -187,6 +187,40 @@ export default function CreateTournamentPage() {
     setErrorDetails(null);
     
     try {
+      let bannerImageUrl = `/images/${formData.game}.jpg`; // Default fallback
+      
+      // Upload banner image if provided
+      if (formData.bannerImage) {
+        const imageFormData = new FormData();
+        imageFormData.append('file', formData.bannerImage);
+        
+        const uploadResponse = await axios.post('/api/upload', imageFormData, {
+          timeout: 30000,
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          }
+        });
+        
+        if (uploadResponse.data.success) {
+          bannerImageUrl = uploadResponse.data.url;
+        } else {
+          console.warn('Failed to upload image, using fallback');
+        }
+      }
+      
+      // Choose a safe bundled game image for known games; fallback to generic banner
+      const gameToImage: Record<string, string> = {
+        valorant: '/images/valorant.jpg',
+        bgmi: '/images/bgmi.jpg',
+        csgo: '/images/csgo.jpg',
+        dota2: '/images/dota2.jpg',
+        lol: '/images/lol.jpg',
+        fortnite: '/images/fortnite.jpg',
+        apex: '/images/apex.jpg',
+        other: '/images/other-games.jpg',
+      };
+      const mappedGameImage = gameToImage[formData.game as keyof typeof gameToImage] || '/images/other-games.jpg';
+
       // Format the data for API - simplified structure
       const tournamentData = {
         name: formData.name,
@@ -205,8 +239,9 @@ export default function CreateTournamentPage() {
         registrationFee: parseInt(formData.registrationFee) || 0,
         format: formData.format,
         isPublic: formData.isPublic,
-        // Set game image based on game type
-        gameImage: `/images/${formData.game}.jpg`,
+        // Use uploaded banner image URL
+        bannerImage: bannerImageUrl,
+        gameImage: mappedGameImage,
         // Flatten organizer data
         organizerName: formData.organizer.name || session?.user?.name || 'Tournament Organizer',
         organizerVerified: formData.organizer.verified || false,
@@ -605,7 +640,21 @@ export default function CreateTournamentPage() {
                       onChange={handleChange}
                       className="w-full bg-slate-700 border border-slate-600 rounded-md px-4 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
-                    <p className="text-gray-400 text-sm mt-1">Recommended size: 1200 x 400 pixels. Max size: 2MB</p>
+                    <p className="text-gray-400 text-sm mt-1">Recommended size: 1200 x 400 pixels. Max size: 5MB</p>
+                    
+                    {/* Image Preview */}
+                    {formData.bannerImage && (
+                      <div className="mt-4">
+                        <p className="text-gray-300 text-sm mb-2">Preview:</p>
+                        <div className="relative w-full h-48 rounded-lg overflow-hidden border border-slate-600">
+                          <img
+                            src={URL.createObjectURL(formData.bannerImage)}
+                            alt="Banner preview"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center mb-6">
