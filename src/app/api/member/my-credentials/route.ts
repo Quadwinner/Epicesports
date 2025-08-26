@@ -5,7 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 
 export async function GET(_req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions as any);
+    const session = await getServerSession(authOptions);
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest) {
       return NextResponse.json({ error: 'Supabase admin not configured' }, { status: 500 });
     }
 
-    const email = (session as any).user.email as string;
+    const email = session.user.email;
     const { data, error } = await supabaseAdmin
       .from('player_notifications')
       .select('id, subject, message, tournament_id, sent_at, status')
