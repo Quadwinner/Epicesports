@@ -50,6 +50,7 @@ Set in `.env.local` (dev) and Vercel Project Settings (prod):
 - `RESEND_API_KEY` Resend API key
 - `NEXT_PUBLIC_RAZORPAY_KEY_ID` Razorpay key for client usage
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` Razorpay server keys
+- `NEXT_PUBLIC_RAZORPAY_PAYMENT_PAGE_URL` Razorpay Payment Page URL (e.g., `https://rzp.io/l/yx1fpUA`)
 - Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
 
 Related:
@@ -111,6 +112,7 @@ Conceptual ERD:
 
 ### Notes
 - Ensure `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET` are set in prod.
+- **CRITICAL**: `NEXT_PUBLIC_RAZORPAY_PAYMENT_PAGE_URL` must point to the actual Razorpay Payment Page URL (e.g., `https://rzp.io/l/yx1fpUA`), NOT to a page on your own website.
 - Old Vercel Authentication/Password Protection can block API routes—disable these project-level protections in Vercel for production.
 
 ## 6) Uploads and Images (Supabase Storage)
@@ -190,6 +192,7 @@ Header `src/components/Header.tsx`
 - Resend 403 (domain not verified) → Use verified sender domain and correct `FROM_EMAIL`.
 - Images not loading → Ensure `images.remotePatterns` and that Storage bucket/object is public or signed URLs are handled.
 - Registration stuck in pending → Review `/api/payment/verify` logs; confirm redirect URL and transaction IDs.
+- **Payment page 404 error** → Check `NEXT_PUBLIC_RAZORPAY_PAYMENT_PAGE_URL` points to actual Razorpay Payment Page URL, not your own website.
 - TypeScript errors blocking local builds → Fix types or rely on `ignoreBuildErrors` (temporary) to proceed.
 
 ## 11) Coding Standards
