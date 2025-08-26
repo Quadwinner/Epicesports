@@ -444,7 +444,7 @@ export async function updatePaymentInfo(
     );
     
     const result = await Promise.race([updatePromise, timeoutPromise]);
-    const { data, error } = result;
+    const { data, error } = result as any;
       
     if (error) throw error;
     

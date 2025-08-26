@@ -57,11 +57,14 @@ export async function POST(req: NextRequest) {
     const emailSubject = subject || 'Tournament Room Credentials';
     const emailBody = message || 'Your credentials will be shared shortly.';
 
-    const { success, id: messageId, error: sendError } = await sendEmail({
+    const emailResult = await sendEmail({
       to: recipientEmail,
       subject: emailSubject,
       html: `<p>${emailBody.replace(/\n/g, '<br/>')}</p>`
     } as any);
+    
+    const { success, error: sendError } = emailResult;
+    const messageId = (emailResult as any).id;
 
     // Log notification (best-effort)
     try {

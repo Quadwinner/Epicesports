@@ -10,7 +10,7 @@ const mockProfile = {
   userId: '123e4567-e89b-12d3-a456-426614174001',
   username: 'gamerdemo',
   displayName: 'Pro Gamer',
-  email: 'demo@epicesports.com',
+          email: 'demo@epicesports.tech',
   bio: 'Competitive gamer with a passion for esports.',
   experienceLevel: 'advanced',
   mainGame: 'Valorant',

@@ -59,7 +59,7 @@ const nextConfig = {
   
   // Remove standalone output for Vercel deployment
   // output: 'standalone',
-  
+   
   // Custom webpack config to handle problematic imports
   webpack: (config, { isServer, dev }) => {
     // Fix optimization settings without conflicting options

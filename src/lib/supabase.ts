@@ -9,8 +9,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 // Create a Supabase admin client with service role key (full permissions)
 // IMPORTANT: Only use this on the server, never expose this client in browser code
-export const supabaseAdmin = supabaseServiceKey 
-  ? createClient(supabaseUrl, supabaseServiceKey) 
+export const supabaseAdmin = supabaseServiceKey
+  ? createClient(supabaseUrl, supabaseServiceKey)
   : null;
 
 // Tournament related utility functions
@@ -38,7 +38,7 @@ const snakeToCamel = (str: string): string => {
 // Helper to transform keys in an object from camelCase to snake_case
 const transformToSnakeCase = (obj: Record<string, any>): Record<string, any> => {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
-  
+
   const result: Record<string, any> = {};
   for (const [key, value] of Object.entries(obj)) {
     // Transform all fields to snake_case, including organizer-related fields
@@ -54,7 +54,7 @@ const transformToSnakeCase = (obj: Record<string, any>): Record<string, any> => 
 // Helper to transform keys in an object from snake_case to camelCase
 const transformToCamelCase = (obj: Record<string, any>): Record<string, any> => {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
-  
+
   const result: Record<string, any> = {};
   for (const [key, value] of Object.entries(obj)) {
     // Skip transformation for JSON fields
@@ -72,14 +72,14 @@ const transformToCamelCase = (obj: Record<string, any>): Record<string, any> => 
 // Specialized transformer for tournaments to handle database structure
 const transformTournamentFromDB = (tournament: Record<string, any>): Record<string, any> => {
   if (!tournament) return tournament;
-  
+
   // Create the organizer object from flat fields
   const organizer = {
     name: tournament.organizer_name || 'EpicEsports',
     verified: tournament.organizer_verified || false,
-    contact: tournament.organizer_contact || 'contact@epicesports.com'
+    contact: tournament.organizer_contact || 'contact@epicesports.tech'
   };
-  
+
   // Transform the tournament object
   const transformed = {
     id: tournament.id,
@@ -101,17 +101,15 @@ const transformTournamentFromDB = (tournament: Record<string, any>): Record<stri
     registrationFee: tournament.registration_fee || 0,
     format: tournament.format || 'single-elimination',
     isPublic: tournament.is_public !== false,
-    organizer: organizer,
-    // Add any missing fields with defaults
-    bannerImage: tournament.banner_image || tournament.game_image || '/images/tournaments-bg.jpg'
+    organizer: organizer
   };
-  
+
   return transformed;
 };
 
-export async function getTournaments({ 
-  game = null, 
-  status = null, 
+export async function getTournaments({
+  game = null,
+  status = null,
   teamSize = null,
   sortBy = 'startDate',
   featured = false,
@@ -127,31 +125,31 @@ export async function getTournaments({
   try {
     console.log('🔍 Fetching tournaments from Supabase...');
     console.log('📊 Filters:', { game, status, teamSize, sortBy, featured, limit });
-    
+
     let query = supabase
       .from(tournamentsTable)
       .select('*')
       .limit(limit);
-    
+
     console.log('🗃️ Table name:', tournamentsTable);
-    
+
     // Apply filters
     if (game && game !== 'all') {
       query = query.eq('game', game);
     }
-    
+
     if (status && status !== 'all') {
       query = query.eq('status', status);
     }
-    
+
     if (teamSize && teamSize !== 'all') {
       query = query.eq('team_size', parseInt(teamSize));
     }
-    
+
     if (featured) {
       query = query.eq('featured', true);
     }
-    
+
     // Apply sorting
     switch (sortBy) {
       case 'startDate':
@@ -166,25 +164,25 @@ export async function getTournaments({
       default:
         query = query.order('start_date', { ascending: true });
     }
-    
+
     const { data, error } = await query;
-    
+
     console.log('📥 Raw Supabase response:', { data, error });
     console.log('📊 Number of tournaments found:', data?.length || 0);
-    
+
     if (error) {
       console.error('❌ Error fetching tournaments from Supabase:', error);
       throw error;
     }
-    
+
     if (!data || data.length === 0) {
       console.log('📭 No tournaments found in database');
       return [];
     }
-    
+
     console.log('✅ Successfully fetched tournaments from Supabase');
     console.log('🔄 Transforming data from database structure to frontend structure...');
-    
+
     // Transform database structure to frontend-expected structure
     const transformedData = data.map(tournament => transformTournamentFromDB(tournament));
     console.log('✨ Transformed data:', transformedData);
@@ -202,12 +200,12 @@ export async function getTournamentById(id: string) {
       .select('*')
       .eq('id', id)
       .single();
-    
+
     if (error) {
       console.error('Error fetching tournament from Supabase:', error);
       throw error;
     }
-    
+
     // Transform database structure to frontend-expected structure
     return data ? transformTournamentFromDB(data) : null;
   } catch (error) {
@@ -220,12 +218,12 @@ export async function createTournament(tournamentData: any) {
   try {
     // Transform camelCase keys to snake_case for the database
     const dbData = transformToSnakeCase(tournamentData);
-    
+
     // Filter out undefined/null values to avoid column errors
     const cleanData = Object.fromEntries(
       Object.entries(dbData).filter(([key, value]) => value !== undefined && value !== null)
     );
-    
+
     // Add created_at timestamp if not present
     const dataWithTimestamp = {
       ...cleanData,
@@ -235,24 +233,24 @@ export async function createTournament(tournamentData: any) {
       organizer_verified: cleanData.organizer_verified || false,
       game_image: cleanData.game_image || '/images/tournaments-bg.jpg'
     };
-    
+
     // Use the admin client with service role key to bypass RLS
     if (!supabaseAdmin) {
       throw new Error('Supabase admin client not available. Service role key might be missing.');
     }
-    
+
     console.log('Creating tournament with data:', JSON.stringify(dataWithTimestamp, null, 2));
-    
+
     const { data, error } = await supabaseAdmin
       .from(tournamentsTable)
       .insert([dataWithTimestamp])
       .select();
-    
+
     if (error) {
       console.error('Error creating tournament in Supabase:', error);
       throw error;
     }
-    
+
     // Transform the response back to camelCase for frontend
     return transformToCamelCase(data[0]);
   } catch (error) {
@@ -266,50 +264,50 @@ export async function seedTournaments(sampleTournaments: any[]) {
   try {
     // Transform all tournament data to snake_case for the database
     const dbData = sampleTournaments.map(tournament => transformToSnakeCase(tournament));
-    
+
     // Use the admin client with service role key to bypass RLS
     if (!supabaseAdmin) {
       throw new Error('Supabase admin client not available. Service role key might be missing.');
     }
-    
+
     // First check if we already have tournaments
     const { count, error: countError } = await supabaseAdmin
       .from(tournamentsTable)
       .select('*', { count: 'exact', head: true });
-    
+
     if (countError) {
       throw countError;
     }
-    
+
     // If we already have tournaments, don't seed
     if (count && count > 0) {
-      return { 
-        success: true, 
+      return {
+        success: true,
         message: `Database already contains ${count} tournaments. No seeding needed.`,
-        count 
+        count
       };
     }
-    
+
     // Otherwise insert sample tournaments
     const { data, error } = await supabaseAdmin
       .from(tournamentsTable)
       .insert(dbData)
       .select();
-    
+
     if (error) {
       throw error;
     }
-    
-    return { 
-      success: true, 
+
+    return {
+      success: true,
       message: `Successfully seeded ${data.length} tournaments`,
       count: data.length,
       tournaments: data.map(tournament => transformToCamelCase(tournament))
     };
   } catch (error) {
     console.error('Error seeding tournaments:', error);
-    return { 
-      success: false, 
+    return {
+      success: false,
       message: 'Failed to seed tournaments',
       error
     };
@@ -317,8 +315,8 @@ export async function seedTournaments(sampleTournaments: any[]) {
 }
 
 // Event-related functions
-export async function getEvents({ 
-  type = null, 
+export async function getEvents({
+  type = null,
   sortBy = 'date',
   limit = 100,
   featured = undefined
@@ -333,16 +331,16 @@ export async function getEvents({
       .from(eventsTable)
       .select('*')
       .limit(limit);
-    
+
     // Apply filters
     if (type && type !== 'all') {
       query = query.eq('event_type', type);
     }
-    
+
     if (featured !== undefined) {
       query = query.eq('featured', featured);
     }
-    
+
     // Apply sorting
     switch (sortBy) {
       case 'date':
@@ -354,14 +352,14 @@ export async function getEvents({
       default:
         query = query.order('start_date', { ascending: true });
     }
-    
+
     const { data, error } = await query;
-    
+
     if (error) {
       console.error('Error fetching events from Supabase:', error);
       throw error;
     }
-    
+
     // Transform snake_case database fields to camelCase for frontend
     const transformedData = data.map(event => transformToCamelCase(event));
     return transformedData || [];
@@ -378,12 +376,12 @@ export async function getEventById(id: string) {
       .select('*')
       .eq('id', id)
       .single();
-    
+
     if (error) {
       console.error('Error fetching event from Supabase:', error);
       throw error;
     }
-    
+
     // Transform snake_case database fields to camelCase for frontend
     return data ? transformToCamelCase(data) : null;
   } catch (error) {
@@ -427,7 +425,7 @@ export async function createEvent(eventData: any) {
       ticket_price: eventData.ticketPrice || eventData.ticket_price || 0,
       vip_ticket_price: eventData.vipTicketPrice || eventData.vip_ticket_price || 0
     };
-    
+
     // Remove fields that don't exist in the database schema
     // These are frontend-only fields that would cause PostgREST errors
     const fieldsToRemove = ['date', 'type'];
@@ -436,31 +434,31 @@ export async function createEvent(eventData: any) {
         delete mappedData[field];
       }
     });
-    
+
     // Transform camelCase keys to snake_case for the database
     const dbData = transformToSnakeCase(mappedData);
-    
+
     // Add created_at timestamp if not present
     const dataWithTimestamp = {
       ...dbData,
       created_at: new Date().toISOString()
     };
-    
+
     // Use the admin client with service role key to bypass RLS
     if (!supabaseAdmin) {
       throw new Error('Supabase admin client not available. Service role key might be missing.');
     }
-    
+
     const { data, error } = await supabaseAdmin
       .from(eventsTable)
       .insert([dataWithTimestamp])
       .select();
-    
+
     if (error) {
       console.error('Error creating event in Supabase:', error);
       throw error;
     }
-    
+
     // Transform the response back to camelCase for frontend
     return transformToCamelCase(data[0]);
   } catch (error) {
@@ -473,29 +471,29 @@ export async function registerForEvent(eventId: string, userData: any) {
   try {
     // Transform camelCase keys to snake_case for the database
     const dbData = transformToSnakeCase(userData);
-    
+
     // Add event_id and timestamps
     const dataWithIds = {
       ...dbData,
       event_id: eventId,
       created_at: new Date().toISOString()
     };
-    
+
     // Use the admin client with service role key to bypass RLS
     if (!supabaseAdmin) {
       throw new Error('Supabase admin client not available. Service role key might be missing.');
     }
-    
+
     const { data, error } = await supabaseAdmin
       .from('event_registrations')
       .insert([dataWithIds])
       .select();
-    
+
     if (error) {
       console.error('Error registering for event in Supabase:', error);
       throw error;
     }
-    
+
     // Transform the response back to camelCase for frontend
     return { success: true, registration: transformToCamelCase(data[0]) };
   } catch (error) {
@@ -508,22 +506,22 @@ export async function createEventTicket(ticketData: any) {
   try {
     // Transform camelCase keys to snake_case for the database
     const dbData = transformToSnakeCase(ticketData);
-    
+
     // Use the admin client with service role key to bypass RLS
     if (!supabaseAdmin) {
       throw new Error('Supabase admin client not available. Service role key might be missing.');
     }
-    
+
     const { data, error } = await supabaseAdmin
       .from('event_tickets')
       .insert([dbData])
       .select();
-    
+
     if (error) {
       console.error('Error creating event ticket in Supabase:', error);
       throw error;
     }
-    
+
     // Transform the response back to camelCase for frontend
     return { success: true, ticket: transformToCamelCase(data[0]) };
   } catch (error) {
@@ -537,50 +535,50 @@ export async function seedEvents(sampleEvents: any[]) {
   try {
     // Transform all event data to snake_case for the database
     const dbData = sampleEvents.map(event => transformToSnakeCase(event));
-    
+
     // Use the admin client with service role key to bypass RLS
     if (!supabaseAdmin) {
       throw new Error('Supabase admin client not available. Service role key might be missing.');
     }
-    
+
     // First check if we already have events
     const { count, error: countError } = await supabaseAdmin
       .from(eventsTable)
       .select('*', { count: 'exact', head: true });
-    
+
     if (countError) {
       throw countError;
     }
-    
+
     // If we already have events, don't seed
     if (count && count > 0) {
-      return { 
-        success: true, 
+      return {
+        success: true,
         message: `Database already contains ${count} events. No seeding needed.`,
-        count 
+        count
       };
     }
-    
+
     // Otherwise insert sample events
     const { data, error } = await supabaseAdmin
       .from(eventsTable)
       .insert(dbData)
       .select();
-    
+
     if (error) {
       throw error;
     }
-    
-    return { 
-      success: true, 
+
+    return {
+      success: true,
       message: `Successfully seeded ${data.length} events`,
       count: data.length,
       events: data.map(event => transformToCamelCase(event))
     };
   } catch (error) {
     console.error('Error seeding events:', error);
-    return { 
-      success: false, 
+    return {
+      success: false,
       message: 'Failed to seed events',
       error
     };
@@ -588,7 +586,7 @@ export async function seedEvents(sampleEvents: any[]) {
 }
 
 // Player-related functions
-export async function getPlayers({ 
+export async function getPlayers({
   username = null,
   email = null,
   limit = 100
@@ -598,23 +596,23 @@ export async function getPlayers({
       .from(playersTable)
       .select('*')
       .limit(limit);
-    
+
     // Apply filters
     if (username) {
       query = query.ilike('username', `%${username}%`);
     }
-    
+
     if (email) {
       query = query.eq('email', email);
     }
-    
+
     const { data, error } = await query;
-    
+
     if (error) {
       console.error('Error fetching players from Supabase:', error);
       throw error;
     }
-    
+
     // Transform snake_case database fields to camelCase for frontend
     const transformedData = data.map(player => transformToCamelCase(player));
     return transformedData || [];
@@ -631,12 +629,12 @@ export async function getPlayerById(id: string) {
       .select('*')
       .eq('id', id)
       .single();
-    
+
     if (error) {
       console.error('Error fetching player from Supabase:', error);
       throw error;
     }
-    
+
     // Transform snake_case database fields to camelCase for frontend
     return data ? transformToCamelCase(data) : null;
   } catch (error) {
@@ -652,12 +650,12 @@ export async function getPlayerByEmail(email: string) {
       .select('*')
       .eq('email', email)
       .single();
-    
+
     if (error) {
       console.error('Error fetching player from Supabase:', error);
       throw error;
     }
-    
+
     // Transform snake_case database fields to camelCase for frontend
     return data ? transformToCamelCase(data) : null;
   } catch (error) {
@@ -670,23 +668,23 @@ export async function createPlayer(playerData: any) {
   try {
     // Transform camelCase keys to snake_case for the database
     const dbData = transformToSnakeCase(playerData);
-    
+
     // Add created_at timestamp if not present
     const dataWithTimestamp = {
       ...dbData,
       created_at: new Date().toISOString()
     };
-    
+
     const { data, error } = await supabase
       .from(playersTable)
       .insert([dataWithTimestamp])
       .select();
-    
+
     if (error) {
       console.error('Error creating player in Supabase:', error);
       throw error;
     }
-    
+
     // Transform the response back to camelCase for frontend
     return transformToCamelCase(data[0]);
   } catch (error) {
@@ -699,24 +697,24 @@ export async function updatePlayer(id: string, playerData: any) {
   try {
     // Transform camelCase keys to snake_case for the database
     const dbData = transformToSnakeCase(playerData);
-    
+
     // Add updated_at timestamp
     const dataWithTimestamp = {
       ...dbData,
       updated_at: new Date().toISOString()
     };
-    
+
     const { data, error } = await supabase
       .from(playersTable)
       .update(dataWithTimestamp)
       .eq('id', id)
       .select();
-    
+
     if (error) {
       console.error('Error updating player in Supabase:', error);
       throw error;
     }
-    
+
     // Transform the response back to camelCase for frontend
     return data && data.length > 0 ? transformToCamelCase(data[0]) : null;
   } catch (error) {
@@ -731,12 +729,12 @@ export async function deletePlayer(id: string) {
       .from(playersTable)
       .delete()
       .eq('id', id);
-    
+
     if (error) {
       console.error('Error deleting player from Supabase:', error);
       throw error;
     }
-    
+
     return { success: true, message: `Player with id ${id} deleted successfully` };
   } catch (error) {
     console.error(`Failed to delete player with id ${id}:`, error);
@@ -748,7 +746,7 @@ export async function registerPlayerForTournament(playerId: string, tournamentId
   try {
     // If userId is not provided, use playerId as a fallback
     const userIdToUse = userId || playerId;
-    
+
     const registrationData = {
       player_id: playerId,
       tournament_id: tournamentId,
@@ -758,23 +756,23 @@ export async function registerPlayerForTournament(playerId: string, tournamentId
       status: 'registered',
       created_at: new Date().toISOString()
     };
-    
+
     const { data, error } = await supabase
       .from(tournamentsRegistrationTable)
       .insert([registrationData])
       .select();
-    
+
     if (error) {
       console.error('Error registering player for tournament in Supabase:', error);
       throw error;
     }
-    
+
     // Update current_teams count in the tournament
     await supabase.rpc('increment_tournament_teams', { tournament_id: tournamentId });
-    
+
     // Transform the response back to camelCase for frontend
-    return { 
-      success: true, 
+    return {
+      success: true,
       registration: transformToCamelCase(data[0])
     };
   } catch (error) {
@@ -792,12 +790,12 @@ export async function getPlayerTournaments(playerId: string) {
         tournament:tournaments(*)
       `)
       .eq('player_id', playerId);
-    
+
     if (error) {
       console.error('Error fetching player tournaments from Supabase:', error);
       throw error;
     }
-    
+
     // Transform snake_case database fields to camelCase for frontend
     const transformedData = data.map(registration => {
       const transformed = transformToCamelCase(registration);
@@ -806,7 +804,7 @@ export async function getPlayerTournaments(playerId: string) {
       }
       return transformed;
     });
-    
+
     return transformedData || [];
   } catch (error) {
     console.error(`Failed to fetch tournaments for player ${playerId}:`, error);
@@ -819,45 +817,45 @@ export async function seedPlayers(samplePlayers: any[]) {
   try {
     // Transform all player data to snake_case for the database
     const dbData = samplePlayers.map(player => transformToSnakeCase(player));
-    
+
     // First check if we already have players
     const { count, error: countError } = await supabase
       .from(playersTable)
       .select('*', { count: 'exact', head: true });
-    
+
     if (countError) {
       throw countError;
     }
-    
+
     // If we already have players, don't seed
     if (count && count > 0) {
-      return { 
-        success: true, 
+      return {
+        success: true,
         message: `Database already contains ${count} players. No seeding needed.`,
-        count 
+        count
       };
     }
-    
+
     // Otherwise insert sample players
     const { data, error } = await supabase
       .from(playersTable)
       .insert(dbData)
       .select();
-    
+
     if (error) {
       throw error;
     }
-    
-    return { 
-      success: true, 
+
+    return {
+      success: true,
       message: `Successfully seeded ${data.length} players`,
       count: data.length,
       players: data.map(player => transformToCamelCase(player))
     };
   } catch (error) {
     console.error('Error seeding players:', error);
-    return { 
-      success: false, 
+    return {
+      success: false,
       message: 'Failed to seed players',
       error
     };
@@ -876,19 +874,19 @@ export async function getUserProfileById(userId: string) {
       .select('*')
       .eq('user_id', userId)
       .single();
-    
+
     if (error) {
       console.error('Error fetching user profile from Supabase:', error);
-      
+
       // For development: If the user_profiles table doesn't exist, try the players table
       if (error.code === '42P01') { // relation does not exist
         console.log('User profiles table does not exist, trying players table instead');
         return getPlayerById(userId);
       }
-      
+
       throw error;
     }
-    
+
     return data ? transformToCamelCase(data) : null;
   } catch (error) {
     console.error(`Failed to fetch user profile with id ${userId}:`, error);
@@ -906,19 +904,19 @@ export async function getMemberStats(userId: string) {
       .select('*')
       .eq('user_id', userId)
       .single();
-    
+
     if (error) {
       console.error('Error fetching member stats from Supabase:', error);
-      
+
       // For development: If the member_stats table doesn't exist, return empty stats
       if (error.code === '42P01') { // relation does not exist
         console.log('Member stats table does not exist');
         return null;
       }
-      
+
       throw error;
     }
-    
+
     return data ? transformToCamelCase(data) : null;
   } catch (error) {
     console.error(`Failed to fetch member stats with user id ${userId}:`, error);
@@ -942,13 +940,13 @@ export async function getUserTournamentRegistrations(userId: string) {
       `)
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
-    
+
     let { data, error } = await query;
-    
+
     // If there's a column doesn't exist error (42703), try using player_id instead
     if (error && error.code === '42703' && error.message.includes('user_id does not exist')) {
       console.log('Tournament registrations table missing user_id column, trying player_id instead');
-      
+
       // Get registrations using player_id as a fallback
       const { data: playerData, error: playerError } = await supabase
         .from(tournamentsRegistrationTable)
@@ -960,32 +958,32 @@ export async function getUserTournamentRegistrations(userId: string) {
         `)
         .eq('player_id', userId)
         .order('created_at', { ascending: false });
-      
+
       if (playerError) {
         console.error('Error fetching user tournament registrations by player_id:', playerError);
-        
+
         if (playerError.code === '42P01') { // relation does not exist
           console.log('Tournament registrations table does not exist');
           return [];
         }
-        
+
         throw playerError;
       }
-      
+
       data = playerData;
       error = null;
     } else if (error) {
       console.error('Error fetching user tournament registrations from Supabase:', error);
-      
+
       // For development: If the tournaments_registrations table doesn't exist
       if (error.code === '42P01') { // relation does not exist
         console.log('Tournament registrations table does not exist');
         return [];
       }
-      
+
       throw error;
     }
-    
+
     // Transform the data including nested tournament data
     return data ? data.map(reg => {
       const transformed = transformToCamelCase(reg);
@@ -1010,16 +1008,16 @@ export async function createOrUpdateUserProfile(userId: string, profileData: any
       ...profileData,
       user_id: userId
     });
-    
+
     // First check if the profile exists
     const { data: existingProfile } = await supabase
       .from(userProfilesTable)
       .select('id')
       .eq('user_id', userId)
       .single();
-    
+
     let result;
-    
+
     if (existingProfile) {
       // Update existing profile
       const { data, error } = await supabase
@@ -1030,7 +1028,7 @@ export async function createOrUpdateUserProfile(userId: string, profileData: any
         })
         .eq('user_id', userId)
         .select();
-      
+
       if (error) throw error;
       result = data;
     } else {
@@ -1043,11 +1041,11 @@ export async function createOrUpdateUserProfile(userId: string, profileData: any
           updated_at: new Date().toISOString()
         }])
         .select();
-      
+
       if (error) throw error;
       result = data;
     }
-    
+
     // Transform the response back to camelCase for frontend
     return result ? transformToCamelCase(result[0]) : null;
   } catch (error) {

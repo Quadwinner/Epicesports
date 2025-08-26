@@ -628,7 +628,7 @@ export default function TournamentDetailsPage() {
             whileHover={{ scale: 1.02 }}
           >
             <div className="font-bold text-xl text-gradient mb-2">{tournament.organizer?.name || 'Tournament Organizer'}</div>
-            <div className="text-neon-blue font-medium">{tournament.organizer?.contact || 'contact@epicesports.com'}</div>
+                            <div className="text-neon-blue font-medium">{tournament.organizer?.contact || 'contact@epicesports.tech'}</div>
           </motion.div>
         </div>
       </motion.div>

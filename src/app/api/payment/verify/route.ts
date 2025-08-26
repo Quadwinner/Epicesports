@@ -65,6 +65,20 @@ export async function POST(req: NextRequest) {
       registrationId,
       testMode,
     } = result.data;
+    
+    // Log request details after variables are declared
+    console.log('Request details:', {
+      paymentId: razorpay_payment_id,
+      orderId: razorpay_order_id,
+      hasSignature: !!razorpay_signature,
+      testMode,
+      registrationId,
+      userSession: {
+        userId: session.user?.id,
+        userEmail: session.user?.email,
+        userName: session.user?.name
+      }
+    });
 
     // If no registration ID provided, try to find it by looking for recent registrations for this user
     let finalRegistrationId = registrationId;
@@ -89,14 +103,55 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const { data: recentRegistration, error: searchError } = await supabaseAdmin
-        .from('registrations')
-        .select('id')
-        .eq(userIdentifier.column as any, userIdentifier.value as any)
-        .eq('payment_status', 'pending')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      // First try to find by user_id, then by email
+      let recentRegistration = null;
+      let searchError = null;
+      
+      if (session.user?.id) {
+        const { data, error } = await supabaseAdmin
+          .from('registrations')
+          .select('id, user_id, email, created_at')
+          .eq('user_id', session.user.id)
+          .eq('payment_status', 'pending')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        
+        if (!error && data) {
+          recentRegistration = data;
+          console.log('Found registration by user_id:', data.id);
+        } else {
+          searchError = error;
+        }
+      }
+      
+      // If not found by user_id, try by email
+      if (!recentRegistration && session.user?.email) {
+        const { data, error } = await supabaseAdmin
+          .from('registrations')
+          .select('id, user_id, email, created_at')
+          .eq('email', session.user.email)
+          .eq('payment_status', 'pending')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        
+        if (!error && data) {
+          recentRegistration = data;
+          console.log('Found registration by email:', data.id);
+        } else if (!searchError) {
+          searchError = error;
+        }
+      }
+      
+      // Log the search results for debugging
+      console.log('Registration search results:', {
+        userId: session.user?.id,
+        userEmail: session.user?.email,
+        foundRegistration: !!recentRegistration,
+        registrationId: recentRegistration?.id,
+        searchError: searchError?.message
+      });
 
       if (!searchError && recentRegistration?.id) {
         finalRegistrationId = recentRegistration.id;
@@ -180,10 +235,137 @@ export async function POST(req: NextRequest) {
     }
 
     if (!finalRegistrationId) {
-      return NextResponse.json(
-        { error: 'Could not find registration to update' },
-        { status: 400 }
-      );
+      console.error('No registration found for payment verification. User details:', {
+        userId: session.user?.id,
+        userEmail: session.user?.email,
+        paymentId: razorpay_payment_id
+      });
+      
+      // Try to find any registration with this payment ID as a fallback
+      const { data: anyRegistration } = await supabaseAdmin
+        .from('registrations')
+        .select('*')
+        .eq('transaction_id', razorpay_payment_id)
+        .maybeSingle();
+        
+      if (anyRegistration) {
+        console.log('Found registration with this transaction ID already:', anyRegistration.id);
+        return NextResponse.json({
+          success: true,
+          message: 'Payment already processed successfully',
+          registration: anyRegistration
+        });
+      }
+      
+      // Try to find any recent pending registration for this user as another fallback
+      if (session.user?.email) {
+        // First try immediate lookup
+        let recentPendingReg = null;
+        const { data: immediateReg } = await supabaseAdmin
+          .from('registrations')
+          .select('*')
+          .eq('email', session.user.email)
+          .eq('payment_status', 'pending')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+          
+        if (immediateReg) {
+          recentPendingReg = immediateReg;
+        } else {
+          // If not found immediately, wait a bit and try again (handles timing issues)
+          console.log('Registration not found immediately, waiting 2 seconds and retrying...');
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          
+          const { data: retryReg } = await supabaseAdmin
+            .from('registrations')
+            .select('*')
+            .eq('email', session.user.email)
+            .eq('payment_status', 'pending')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+            
+          if (retryReg) {
+            recentPendingReg = retryReg;
+            console.log('Found registration on retry:', retryReg.id);
+          }
+        }
+          
+        if (recentPendingReg) {
+          console.log('Found recent pending registration for user:', recentPendingReg.id);
+          // Update this registration with payment info
+          const { data: updatedReg, error: updateError } = await supabaseAdmin
+            .from('registrations')
+            .update({
+              payment_status: 'paid',
+              transaction_id: razorpay_payment_id,
+              razorpay_payment_id: razorpay_payment_id,
+              status: 'confirmed'
+            })
+            .eq('id', recentPendingReg.id)
+            .select()
+            .single();
+            
+          if (!updateError && updatedReg) {
+            return NextResponse.json({
+              success: true,
+              message: 'Payment verified and registration confirmed',
+              registration: updatedReg
+            });
+          }
+        }
+      }
+      
+              // Last resort: create a registration record for this payment
+        console.log('No registration found, creating emergency registration record...');
+        try {
+          const emergencyRegistration = {
+            tournament_id: null, // We don't know which tournament this was for
+            user_id: session.user?.id || session.user?.email,
+            player_name: session.user?.name || 'Player',
+            email: session.user?.email || '',
+            team_name: 'Emergency Registration',
+            status: 'confirmed',
+            payment_status: 'paid',
+            transaction_id: razorpay_payment_id,
+            razorpay_payment_id: razorpay_payment_id,
+            notes: 'Registration created during payment verification - tournament ID unknown'
+          };
+          
+          const { data: newReg, error: createError } = await supabaseAdmin
+            .from('registrations')
+            .insert([emergencyRegistration])
+            .select()
+            .single();
+            
+          if (!createError && newReg) {
+            console.log('Emergency registration created:', newReg.id);
+            return NextResponse.json({
+              success: true,
+              message: 'Payment verified and emergency registration created',
+              registration: newReg,
+              warning: 'Tournament ID not found - please contact support to link this payment to the correct tournament'
+            });
+          } else {
+            console.error('Failed to create emergency registration:', createError);
+          }
+        } catch (emergencyError) {
+          console.error('Error creating emergency registration:', emergencyError);
+        }
+        
+        return NextResponse.json(
+          { 
+            error: 'Could not find or create registration for this payment',
+            details: 'Please ensure you have completed the registration process before making payment, or contact support',
+            userInfo: {
+              userId: session.user?.id,
+              userEmail: session.user?.email
+            },
+            paymentId: razorpay_payment_id
+          },
+          { status: 400 }
+        );
     }
 
     // Update registration status to confirmed using admin client

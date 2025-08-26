@@ -48,8 +48,8 @@ export async function POST(req: NextRequest) {
     let tournament, tournamentError;
     try {
       const result = await Promise.race([tournamentPromise, timeoutPromise]);
-      tournament = result.data;
-      tournamentError = result.error;
+      tournament = (result as any).data;
+      tournamentError = (result as any).error;
     } catch (error: any) {
       if (error.message === 'Tournament check timeout') {
         console.log('Tournament check timed out, proceeding with registration...');
@@ -114,8 +114,8 @@ export async function POST(req: NextRequest) {
     let existingRegistration, checkError;
     try {
       const result = await Promise.race([existingRegistrationPromise, checkTimeoutPromise]);
-      existingRegistration = result.data;
-      checkError = result.error;
+      existingRegistration = (result as any).data;
+      checkError = (result as any).error;
     } catch (error: any) {
       if (error.message === 'Registration check timeout') {
         console.log('Registration check timed out, proceeding with new registration...');
@@ -287,6 +287,8 @@ export async function POST(req: NextRequest) {
       payment_status: 'pending'
     };
 
+    console.log('Creating registration with data:', JSON.stringify(registrationData, null, 2));
+    
     let { data: registration, error: insertError } = await supabaseAdmin
       .from('registrations')
       .insert([registrationData])
@@ -355,12 +357,26 @@ export async function POST(req: NextRequest) {
         
         // Use alternative registration data
         registration = altRegistration;
+        console.log('Alternative registration created successfully:', altRegistration.id);
       } else {
         return NextResponse.json(
           { error: 'Failed to create registration', details: insertError.message },
           { status: 500 }
         );
       }
+    }
+
+    // Log successful registration creation
+    if (registration) {
+      console.log('Registration created successfully:', {
+        id: registration.id,
+        tournamentId: registration.tournament_id,
+        userId: registration.user_id,
+        email: registration.email,
+        status: registration.status,
+        paymentStatus: registration.payment_status,
+        createdAt: registration.created_at
+      });
     }
 
     // Only increment tournament current_teams count for confirmed registrations
