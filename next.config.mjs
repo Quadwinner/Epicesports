@@ -1,12 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Disable type checking for production build
+  // TypeScript configuration - only ignore in development for now
   typescript: {
-    ignoreBuildErrors: process.env.SKIP_TYPE_CHECK === 'true' || process.env.NODE_ENV === 'production',
+    ignoreBuildErrors: process.env.SKIP_TYPE_CHECK === 'true',
   },
-  // Disable ESLint for production build
+  // ESLint configuration - only ignore in development for now
   eslint: {
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: process.env.SKIP_ESLINT === 'true',
   },
   // Force Next.js to treat files as JavaScript
   experimental: {

@@ -164,17 +164,17 @@ export async function POST(req: NextRequest) {
     
     if (!testMode && razorpay_order_id && razorpay_signature) {
       isSignatureValid = verifyPaymentSignature(
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature
-    );
-
-    if (!isSignatureValid) {
-      return NextResponse.json(
-        { error: 'Invalid payment signature' },
-        { status: 400 }
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature
       );
-    }
+
+      if (!isSignatureValid) {
+        return NextResponse.json(
+          { error: 'Invalid payment signature' },
+          { status: 400 }
+        );
+      }
     } else if (testMode) {
       console.log('Skipping signature verification for test mode payment');
     }
@@ -368,7 +368,7 @@ export async function POST(req: NextRequest) {
         );
     }
 
-    // Update registration status to confirmed using admin client
+    // Update registration status to confirmed using admin client with transaction safety
     if (!supabaseAdmin) {
       return NextResponse.json(
         { error: 'Database configuration error' },
@@ -376,16 +376,41 @@ export async function POST(req: NextRequest) {
       );
     }
     
-    // Add timeout handling for the final registration update
+    // Use atomic update to prevent race conditions
     let updatedRegistration, updateError;
     try {
+      // First, check if registration is already confirmed to prevent double processing
+      const { data: existingReg, error: checkError } = await supabaseAdmin
+        .from('registrations')
+        .select('status, payment_status')
+        .eq('id', finalRegistrationId)
+        .single();
+      
+      if (checkError) {
+        throw new Error(`Failed to check registration status: ${checkError.message}`);
+      }
+      
+      if (existingReg?.status === 'confirmed' && existingReg?.payment_status === 'paid') {
+        console.log('Registration already confirmed, returning existing data');
+        return NextResponse.json({
+          success: true,
+          message: 'Payment already verified',
+          registration: { id: finalRegistrationId, ...existingReg }
+        });
+      }
+      
+      // Atomic update with condition to prevent race conditions
       const updatePromise = supabaseAdmin
         .from('registrations')
-              .update({
-        status: 'confirmed',
-        payment_status: 'paid'
-      })
+        .update({
+          status: 'confirmed',
+          payment_status: 'paid',
+          transaction_id: razorpay_payment_id,
+          razorpay_payment_id: razorpay_payment_id,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', finalRegistrationId)
+        .neq('status', 'confirmed') // Only update if not already confirmed
         .select()
         .single();
       

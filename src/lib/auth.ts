@@ -22,18 +22,24 @@ export const authOptions: NextAuthOptions = {
         }
 
         try {
-          console.log(`🔐 Attempting login for: ${credentials.email}`);
+          if (process.env.NODE_ENV === 'development') {
+            console.log(`🔐 Attempting login for: ${credentials.email}`);
+          }
           
           // Method 1: Try Supabase Auth first (for users with auth accounts)
           try {
-            console.log('📝 Trying Supabase Auth login...');
+            if (process.env.NODE_ENV === 'development') {
+              console.log('📝 Trying Supabase Auth login...');
+            }
             const { data, error } = await supabase.auth.signInWithPassword({
               email: credentials.email,
               password: credentials.password,
             });
             
             if (!error && data.user) {
-              console.log('✅ Supabase Auth login successful');
+              if (process.env.NODE_ENV === 'development') {
+                console.log('✅ Supabase Auth login successful');
+              }
               
               // Get profile data
               const { data: playerProfileData } = await supabase
@@ -43,7 +49,9 @@ export const authOptions: NextAuthOptions = {
                 .single();
               
               if (playerProfileData) {
-                                      console.log('✅ Found profile for Supabase Auth user');
+                if (process.env.NODE_ENV === 'development') {
+                  console.log('✅ Found profile for Supabase Auth user');
+                }
                       return {
                         id: data.user.id,
                         name: playerProfileData.display_name || playerProfileData.username || data.user.email?.split('@')[0] || 'User',
@@ -53,14 +61,20 @@ export const authOptions: NextAuthOptions = {
                       };
               }
             } else {
-              console.log('🔄 Supabase Auth failed, trying fallback authentication...');
+              if (process.env.NODE_ENV === 'development') {
+                console.log('🔄 Supabase Auth failed, trying fallback authentication...');
+              }
             }
           } catch (authError) {
-            console.log('🔄 Supabase Auth error, trying fallback authentication...');
+            if (process.env.NODE_ENV === 'development') {
+              console.log('🔄 Supabase Auth error, trying fallback authentication...');
+            }
           }
           
           // Method 2: Try fallback authentication (for users registered with fallback)
-          console.log('🔍 Checking fallback user authentication...');
+          if (process.env.NODE_ENV === 'development') {
+            console.log('🔍 Checking fallback user authentication...');
+          }
           
           // Get user auth record
           const { data: userAuthData, error: userAuthError } = await supabaseAdmin
@@ -70,7 +84,9 @@ export const authOptions: NextAuthOptions = {
             .single();
           
           if (userAuthError || !userAuthData) {
-            console.log('❌ No authentication record found for this email');
+            if (process.env.NODE_ENV === 'development') {
+              console.log('❌ No authentication record found for this email');
+            }
             return null;
           }
           
@@ -78,11 +94,15 @@ export const authOptions: NextAuthOptions = {
           const isPasswordValid = await bcrypt.compare(credentials.password, userAuthData.password_hash);
           
           if (!isPasswordValid) {
-            console.log('❌ Invalid password for fallback user');
+            if (process.env.NODE_ENV === 'development') {
+              console.log('❌ Invalid password for fallback user');
+            }
             return null;
           }
           
-          console.log('✅ Fallback authentication successful');
+          if (process.env.NODE_ENV === 'development') {
+            console.log('✅ Fallback authentication successful');
+          }
           
           // Get profile data using user_id
           const { data: playerProfileData, error: profileError } = await supabaseAdmin
@@ -92,21 +112,26 @@ export const authOptions: NextAuthOptions = {
             .single();
           
           if (profileError || !playerProfileData) {
-            console.log('❌ No profile found for fallback user');
+            if (process.env.NODE_ENV === 'development') {
+              console.log('❌ No profile found for fallback user');
+            }
             return null;
           }
           
-                                console.log('✅ Found profile for fallback user');
-                      return {
-                        id: userAuthData.user_id,
-                        name: playerProfileData.display_name || playerProfileData.username || credentials.email.split('@')[0] || 'User',
-                        email: credentials.email,
-                        role: playerProfileData.role || 'member',
-                        image: playerProfileData.avatar_url || ''
-                      };
-          
+          if (process.env.NODE_ENV === 'development') {
+            console.log('✅ Found profile for fallback user');
+          }
+          return {
+            id: userAuthData.user_id,
+            name: playerProfileData.display_name || playerProfileData.username || credentials.email.split('@')[0] || 'User',
+            email: credentials.email,
+            role: playerProfileData.role || 'member',
+            image: playerProfileData.avatar_url || ''
+          };
         } catch (error) {
-          console.error('❌ Error in credential authorization:', error);
+          if (process.env.NODE_ENV === 'development') {
+            console.error('❌ Error in credential authorization:', error);
+          }
           return null;
         }
       }
@@ -140,11 +165,15 @@ export const authOptions: NextAuthOptions = {
           
           if (!playerProfile) {
             // User hasn't completed registration, redirect to registration
-            console.log('Google user needs to complete registration');
+            if (process.env.NODE_ENV === 'development') {
+              console.log('Google user needs to complete registration');
+            }
             return '/register?oauth=google&email=' + encodeURIComponent(user.email || '');
           }
         } catch (error) {
-          console.error('Error checking Google user profile:', error);
+          if (process.env.NODE_ENV === 'development') {
+            console.error('Error checking Google user profile:', error);
+          }
           return false;
         }
       }

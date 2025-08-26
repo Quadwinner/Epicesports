@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTournaments, createTournament } from '@/lib/supabase';
+import { handleApiError, validateRequired, createApiError } from '@/lib/error-handler';
 
 // Sample fallback data for when database fails
 const fallbackTournaments = [
@@ -131,36 +132,6 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (error: any) {
-    console.error('Error creating tournament:', error);
-    
-    // Handle Supabase specific errors
-    if (error?.code === '23505') { // Unique constraint error
-      return NextResponse.json(
-        { 
-          error: 'A tournament with this name already exists', 
-          details: 'Please use a different tournament name'
-        },
-        { status: 400 }
-      );
-    }
-    
-    if (error?.code === '23502') { // Not null violation
-      return NextResponse.json(
-        { 
-          error: 'Missing required fields', 
-          details: error?.message
-        },
-        { status: 400 }
-      );
-    }
-    
-    // Generic error response
-    return NextResponse.json(
-      { 
-        error: 'Failed to create tournament. Please try again later.',
-        details: error?.message || 'Unknown error occurred'
-      },
-      { status: 500 }
-    );
+    return handleApiError(error);
   }
 } 
