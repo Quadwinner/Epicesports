@@ -106,11 +106,9 @@ export default function TournamentRegistrationForm({
           }
         } catch {}
 
-        // Redirect to Razorpay Payment Page instead of using API/Checkout
-        const paymentPageUrl = process.env.NEXT_PUBLIC_RAZORPAY_PAYMENT_PAGE_URL || 'https://rzp.io/rzp/yx1fpUA';
+        // Redirect to Razorpay Payment Page
+        const paymentPageUrl = process.env.NEXT_PUBLIC_RAZORPAY_PAYMENT_PAGE_URL || 'https://rzp.io/l/yx1fpUA';
         window.location.href = paymentPageUrl;
-        setIsSubmitting(false);
-        return;
       } else {
         // Free tournament - registration is complete
         onSuccess();
