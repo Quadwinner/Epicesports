@@ -81,11 +81,8 @@ const Header = () => {
       <div className="container mx-auto px-4 py-3">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <motion.div 
+          <div 
             className="flex items-center space-x-2 flex-shrink-0"
-            initial={false}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5 }}
           >
             <Link href="/" className="flex items-center space-x-2 group">
               <div className="relative">
@@ -101,11 +98,11 @@ const Header = () => {
                 <p className="text-xs text-neon-blue font-medium">INDIA</p>
               </div>
             </Link>
-          </motion.div>
+          </div>
           
           {/* Desktop Navigation */}
           <motion.nav 
-            className="hidden xl:flex items-center space-x-3 2xl:space-x-5 ml-4"
+            className="hidden xl:flex items-center space-x-3 2xl:space-x-5 ml-6 md:ml-8"
             initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.5 }}
