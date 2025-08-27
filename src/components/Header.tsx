@@ -74,7 +74,7 @@ const Header = () => {
           ? 'bg-dark-900/90 backdrop-blur-lg border-b border-neon-blue/20 shadow-gaming' 
           : 'bg-transparent'
       }`}
-      initial={{ y: 0 }}
+      initial={false}
       animate={{ y: hidden ? -100 : 0 }}
       transition={{ duration: 0.3, ease: "easeInOut" }}
     >
@@ -83,7 +83,7 @@ const Header = () => {
           {/* Logo */}
           <motion.div 
             className="flex items-center space-x-2 flex-shrink-0"
-            initial={{ opacity: 0, x: -20 }}
+            initial={false}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5 }}
           >
@@ -105,15 +105,15 @@ const Header = () => {
           
           {/* Desktop Navigation */}
           <motion.nav 
-            className="hidden xl:flex items-center space-x-4 2xl:space-x-6"
-            initial={{ opacity: 0, y: -10 }}
+            className="hidden xl:flex items-center space-x-3 2xl:space-x-5"
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.5 }}
           >
             {navItems.map((item, index) => (
               <motion.div
                 key={item.href}
-                initial={{ opacity: 0, y: -20 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 * index, duration: 0.3 }}
               >
