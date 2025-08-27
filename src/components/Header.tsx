@@ -101,14 +101,6 @@ const Header = () => {
                 <p className="text-xs text-neon-blue font-medium">INDIA</p>
               </div>
             </Link>
-            <motion.span 
-              className="hidden md:block text-xs bg-gradient-to-r from-neon-orange to-neon-pink text-white px-2 py-1 rounded-full font-semibold"
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: 0.2, duration: 0.5 }}
-            >
-              BETA
-            </motion.span>
           </motion.div>
           
           {/* Desktop Navigation */}
