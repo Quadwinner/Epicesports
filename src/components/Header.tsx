@@ -102,17 +102,17 @@ const Header = () => {
           
           {/* Desktop Navigation */}
           <motion.nav 
-            className="hidden xl:flex items-center space-x-3 2xl:space-x-5 ml-6 md:ml-8"
+            className="hidden xl:flex items-center space-x-3 2xl:space-x-5 ml-8 lg:ml-10"
             initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.5 }}
           >
-            {navItems.map((item, index) => (
+            {navItems.map((item) => (
               <motion.div
                 key={item.href}
                 initial={false}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 * index, duration: 0.3 }}
+                transition={{ duration: 0.3 }}
               >
                 <Link 
                   href={item.href} 
@@ -130,7 +130,7 @@ const Header = () => {
             {session ? (
               <div className="relative">
                 <motion.button
-                  initial={{ opacity: 0, scale: 0.9 }}
+                  initial={false}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.5, duration: 0.5 }}
                   whileHover={{ scale: 1.05 }}
@@ -153,6 +153,7 @@ const Header = () => {
                     className="h-4 w-4 text-neon-blue" 
                     viewBox="0 0 20 20" 
                     fill="currentColor"
+                    initial={false}
                     animate={{ rotate: userMenuOpen ? 180 : 0 }}
                     transition={{ duration: 0.3 }}
                   >
@@ -241,10 +242,12 @@ const Header = () => {
               onClick={toggleMenu}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
+              initial={false}
             >
               <motion.div
                 animate={{ rotate: isMenuOpen ? 90 : 0 }}
                 transition={{ duration: 0.3 }}
+                initial={false}
               >
                 {isMenuOpen ? (
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-neon-blue" fill="none" viewBox="0 0 24 24" stroke="currentColor">
