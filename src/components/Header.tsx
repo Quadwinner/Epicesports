@@ -105,7 +105,7 @@ const Header = () => {
           
           {/* Desktop Navigation */}
           <motion.nav 
-            className="hidden xl:flex items-center space-x-3 2xl:space-x-5"
+            className="hidden xl:flex items-center space-x-3 2xl:space-x-5 ml-4"
             initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.5 }}
